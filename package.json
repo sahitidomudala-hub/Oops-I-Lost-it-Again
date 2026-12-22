@@ -1,1 +1,1 @@
-{"name":"i-just-had-it","private":true,"license":"MIT","scripts":{"test":"node --test test/","start":"npx http-server -c-1 ."}}
+{"name":"i-just-had-it","private":true,"license":"MIT","scripts":{"test":"node --test","start":"npx http-server -c-1 ."}}

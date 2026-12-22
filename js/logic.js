@@ -16,16 +16,17 @@
     plant: { ask: 'Tulsi needs water', game: 'needle', prompt: 'Stop pouring in the green', doing: 'watering the tulsi' },
     iron: { ask: 'Iron is still on!', game: 'mash', prompt: 'Yank the plug!', doing: 'unplugging the iron' },
     pooja: { ask: 'Diya went out', game: 'needle', prompt: 'Strike the match in the green', doing: 'lighting the diya' },
-    basket: { ask: 'Red sock in the whites!', game: 'mash', prompt: 'Dig it out!', doing: 'digging for a red sock' },
+    washroom: { ask: 'Tap is still running!', game: 'mash', prompt: 'Tighten that tap!', doing: 'closing the washroom tap' },
     table: { ask: 'Laptop wants an OTP', game: 'otp', prompt: '', doing: 'typing an OTP' },
   };
 
   const WHERE = {
     stove: 'next to the milk pan', sofa: 'between the sofa cushions', fridge: 'in the fridge',
     plant: 'in the tulsi pot', iron: 'on the ironing board', pooja: 'beside the diya',
-    basket: 'in the laundry basket', table: 'under the newspaper', bowl: 'in the bowl',
+    washroom: 'on the washroom sink', table: 'under the newspaper', bowl: 'in the bowl',
     door: 'in the door', wardrobe: 'in the wardrobe', washer: 'in the washing machine',
     desk: 'on the desk', bed: 'on the bed',
+    head: 'on your own head',
   };
 
   const AMMA = [
@@ -78,7 +79,7 @@
       rush: [44, 50, 56][n - 1] || 52,
       together: n >= 4 ? 3 : 2,
       ring: Math.max(9, 14 - n),
-      search: Math.max(17, 20 + count - Math.max(0, n - 3)),
+      search: Math.max(14, 14 + count + (n > 1 ? 1 : 0) - Math.max(0, n - 3)),
       can: { retrace: true, say: n >= 2, bowl: n >= 3 },
     };
   }
@@ -95,6 +96,9 @@
     );
   }
 
+  // Times you could have caught yourself: every put-down, plus what you banked in the bowl.
+  const chances = (day) => day.drops.length + (day.banked || 0);
+
   // One true sentence about how this player loses things, plus supporting facts.
   function insight(day, previous) {
     const d = day.drops;
@@ -108,10 +112,12 @@
     const held = d.reduce((s, x) => s + x.held, 0) / n;
     const unseen = d.filter((x) => !x.said).length;
     let head;
-    if (previous && previous.drops.length && day.noticed / day.total > previous.noticed / previous.total) {
-      head = `${previous.name} you caught yourself ${previous.noticed} of ${previous.total} times. Today, ${day.noticed} of ${day.total}.`;
+    if (previous && previous.drops.length && day.noticed / chances(day) > previous.noticed / chances(previous)) {
+      head = `${previous.name} you caught yourself ${previous.noticed} of ${chances(previous)} times. Today, ${day.noticed} of ${chances(day)}.`;
     } else if (unseen && unseen === n && busy >= 2) {
-      head = `${busy} of the ${things(n)} you put down vanished while something else was ringing.`;
+      head = busy === n
+        ? `${n === 2 ? 'Both' : `All ${n}`} things you put down vanished while something else was ringing.`
+        : `${busy} of the ${things(n)} you put down vanished while something else was ringing.`;
     } else if (unseen) {
       head = `You put down ${things(n)} and ${unseen === n ? 'said nothing about any of it' : `let ${unseen} slip by`}.`;
     } else {
@@ -130,7 +136,7 @@
     return { head, facts };
   }
 
-  const api = { ITEMS, CHORES, WHERE, AMMA, DAYS, LATE_PER_MISS, rng, shuffle, dayPlan, searchTime, score, insight };
+  const api = { ITEMS, CHORES, WHERE, AMMA, DAYS, LATE_PER_MISS, rng, shuffle, dayPlan, searchTime, score, chances, insight };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Logic = api;
 })(this);

@@ -1,0 +1,432 @@
+(function () {
+  'use strict';
+  const TITLE = 'Oops, I Lost It Again';
+  const { ITEMS, CHORES, WHERE, AMMA } = Logic;
+  const { W, H, C, SPOTS, SOLID, rr, oval, poly, text, wrap, item } = Art;
+  const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+
+  // ---------- state ----------
+  let mode = 'title', T = 0, modeT = 0, day = null, history = [], seed = Date.now() % 1e9;
+  let player, path = [], goal = null, keys = {}, buttons = [], mouse = { x: -99, y: -99 };
+  let mini = null, says = [], toast = null, tapeState = null, copied = 0, shake = 0, endless = false;
+  let best = 0; try { best = +localStorage.getItem('oops-best') || 0; } catch (e) {}
+
+  const setMode = (m) => { mode = m; modeT = 0; };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const dist = (a, b, x, y) => Math.hypot(a - x, b - y);
+
+  function newPlayer(x, y) { return { x, y, dir: 'down', moving: false, walk: 0, carry: [], busy: false, mood: 'calm', specs: false }; }
+
+  function openDay(n) {
+    const rand = Logic.rng(seed + n * 7919), plan = Logic.dayPlan(n, rand);
+    day = {
+      plan, rand, name: plan.name, total: plan.items.length, queue: plan.queue.slice(), alerts: [], placed: [], drops: [], tape: [], path: [],
+      left: plan.rush, gap: 0.6, spawned: 0, missed: 0, choresDone: 0, noticed: 0, banked: 0, collected: 0, checks: {}, wrong: 0,
+      mutters: 0, sayWait: 0, retraced: false, ghost: null, hold: {}, got: {}, caught: false, secondsLeft: 0, searchMax: 0, looking: null, tapeT: 0,
+    };
+    player = newPlayer(1060, 610); path = []; goal = null; mini = null; says = []; toast = null; setMode('card');
+  }
+
+  // ---------- walking ----------
+  const CELL = 20, GW = W / CELL, GH = H / CELL;
+  const blocked = (x, y) => y < 256 || y > 702 || x < 24 || x > W - 24 || SOLID.some(([a, b, w, h]) => x > a - 16 && x < a + w + 16 && y > b - 2 && y < b + h + 12);
+  const wall = new Uint8Array(GW * GH);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) wall[j * GW + i] = blocked(i * CELL + 10, j * CELL + 10) ? 1 : 0;
+  function nearestFree(x, y) {
+    let bestC = null, bd = 1e9;
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) if (!wall[j * GW + i]) { const d = dist(i * CELL + 10, j * CELL + 10, x, y); if (d < bd) { bd = d; bestC = [i, j]; } }
+    return bestC;
+  }
+  function clear(ax, ay, bx, by) { const n = Math.ceil(dist(ax, ay, bx, by) / 8); for (let i = 1; i < n; i++) if (blocked(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n)) return false; return true; }
+  function route(ax, ay, bx, by) {
+    if (clear(ax, ay, bx, by) && !blocked(bx, by)) return [[bx, by]];
+    const s = nearestFree(ax, ay), e = nearestFree(bx, by), from = new Int32Array(GW * GH).fill(-1), cost = new Float32Array(GW * GH).fill(1e9);
+    const si = s[1] * GW + s[0], ei = e[1] * GW + e[0], open = [si]; cost[si] = 0;
+    while (open.length) {
+      let k = 0; for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[k]]) k = i;
+      const at = open.splice(k, 1)[0]; if (at === ei) break;
+      const x = at % GW, y = (at / GW) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy; if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+        const ni = ny * GW + nx; if (wall[ni] || (dx && dy && (wall[y * GW + nx] || wall[ny * GW + x]))) continue;
+        const nc = cost[at] + (dx && dy ? 1.42 : 1); if (nc < cost[ni]) { cost[ni] = nc; from[ni] = at; if (!open.includes(ni)) open.push(ni); }
+      }
+    }
+    const pts = [[bx, by]]; for (let at = ei; at !== -1 && at !== si; at = from[at]) pts.unshift([(at % GW) * CELL + 10, ((at / GW) | 0) * CELL + 10]);
+    const out = []; let cx = ax, cy = ay, i = 0;
+    while (i < pts.length) { let j = pts.length - 1; while (j > i && !clear(cx, cy, pts[j][0], pts[j][1])) j--; out.push(pts[j]); [cx, cy] = pts[j]; i = j + 1; }
+    return out;
+  }
+  function walkTo(x, y, spot) {
+    if (blocked(x, y) && !spot) { const n = nearestFree(x, y); x = n[0] * CELL + 10; y = n[1] * CELL + 10; }
+    path = route(player.x, player.y, x, y); goal = spot || null;
+  }
+  function move(dt) {
+    let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0), sp = 345 * dt;
+    player.moving = false; if (mini || day.looking) return;
+    if (dx || dy) {
+      path = []; goal = null; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+      const nx = player.x + dx * sp, ny = player.y + dy * sp;
+      if (!blocked(nx, player.y)) player.x = nx; if (!blocked(player.x, ny)) player.y = ny; player.moving = true;
+    } else if (path.length) {
+      const [px, py] = path[0], d = dist(px, py, player.x, player.y); dx = (px - player.x) / (d || 1); dy = (py - player.y) / (d || 1);
+      if (d <= sp) { player.x = px; player.y = py; path.shift(); } else { player.x += dx * sp; player.y += dy * sp; } player.moving = true;
+    }
+    if (player.moving) {
+      if (Math.abs(dx) > Math.abs(dy) * 0.8) player.dir = dx > 0 ? 'right' : 'left'; else if (dx || dy) player.dir = dy > 0 ? 'down' : 'up';
+      const b = Math.floor(player.walk * 4.2); player.walk += dt; if (Math.floor(player.walk * 4.2) !== b) Sound.play('step');
+    }
+  }
+  function nearSpot(r = 52) { let b = null, bd = r; for (const k in SPOTS) { const d = dist(SPOTS[k].stand[0], SPOTS[k].stand[1], player.x, player.y); if (d < bd) { bd = d; b = k; } } return b; }
+
+  // ---------- rush ----------
+  function speak(s, secs = 1.8) { says = [{ s, left: secs }]; }
+  function note(s, secs = 2.4) { toast = { s, left: secs }; }
+
+  function putDown(spot, chore) {
+    let i = player.carry.indexOf('specs');
+    const onHead = i >= 0 && (day.plan.n === 3 || day.rand() < 0.5); if (!onHead) i = 0;
+    const it = player.carry.splice(i, 1)[0], at = onHead ? 'head' : spot;
+    const d = { item: it, spot: at, where: at, chore, held: T - day.hold[it], alerts: day.alerts.length, said: false, frame: day.tape.length, pop: 0, x: player.x, y: player.y, clock: clockNow(), slot: day.placed.filter((p) => p.spot === at).length };
+    day.placed.push(d); day.drops.push(d); if (onHead) player.specs = true; Sound.play('tok');
+  }
+  function startMini(spot) {
+    const g = CHORES[spot];
+    mini = { spot, type: g.game, prompt: g.prompt, t: 0, wait: 0, done: 0, hits: 0, dropped: false };
+    player.busy = true; player.dir = 'up'; path = []; goal = null;
+    const swap = (right, wrong) => { mini.options = Logic.shuffle([right, ...wrong], day.rand); mini.right = right; };
+    if (g.game === 'needle') { mini.at = 0.35 + day.rand() * 0.4; mini.width = Math.max(0.17, 0.27 - day.plan.n * 0.02); }
+    if (g.game === 'mash') mini.need = 5;
+    if (g.game === 'amma') { const q = AMMA[Math.floor(day.rand() * AMMA.length)]; mini.prompt = q[0]; swap(q[1], q[2]); }
+    if (g.game === 'otp') { const n = () => String(1000 + Math.floor(day.rand() * 9000)); const a = n(); let b = a.slice(0, 2) + a[3] + a[2]; if (b === a) b = a.slice(0, 3) + ((+a[3] + 1) % 10); mini.prompt = `Your OTP is ${a}`; swap(a, [b, n()]); }
+  }
+  function tapMini(choice) {
+    if (!mini || mini.done || mini.wait > 0 || mini.t < 0.15) return;
+    let ok = false;
+    if (mini.type === 'needle') ok = Math.abs(needle() - mini.at) < mini.width / 2;
+    else if (mini.type === 'mash') { mini.hits++; Sound.play('hit'); if (mini.hits < mini.need) return; ok = true; }
+    else { if (choice == null) return; ok = mini.options[choice] === mini.right; mini.picked = choice; }
+    if (ok) { mini.done = 0.01; Sound.play('good'); } else { mini.wait = 0.55; Sound.play('bad'); }
+  }
+  const needle = () => { const p = (mini.t * 0.72) % 2; return p < 1 ? p : 2 - p; };
+
+  function sayIt() {
+    if (!day || !day.plan.can.say || (mode !== 'rush') || day.sayWait > 0) return;
+    const d = day.placed.find((p) => !p.said && p.spot === 'head') || day.placed.find((p) => !p.said && dist(...SPOTS[p.spot].stand, player.x, player.y) < 120);
+    if (d) { d.said = true; day.noticed++; speak(`${cap(ITEMS[d.item].name)}, ${WHERE[d.spot].replace('your own', 'my own')}!`, 1.7); Sound.play('say'); day.sayWait = 0.4; }
+    else { day.mutters++; day.sayWait = 1.5; speak('Talking to myself. Great.', 1.3); Sound.play('empty'); note('Nothing put down here. 1 second later.', 1.5); }
+  }
+  function arrive(spot) {
+    if (spot === 'bowl' && day.plan.can.bowl && player.carry.length) {
+      for (const it of player.carry) { day.banked++; day.noticed++; day.got[it] = 'bowl'; } player.carry = []; Sound.play('grab'); speak('Bowl. Always the bowl.', 1.5); return;
+    }
+    const a = day.alerts.find((q) => q.spot === spot); if (!a) return;
+    day.alerts.splice(day.alerts.indexOf(a), 1);
+    if (a.kind === 'get') { player.carry.push(a.item); day.hold[a.item] = T; Sound.play('grab'); player.dir = 'up'; speak(`Got my ${ITEMS[a.item].name}.`, 1.1); } else startMini(spot);
+  }
+  const clockNow = () => 480 + 30 * (1 - Math.max(0, day.left) / day.plan.rush);
+
+  function updateRush(dt) {
+    day.left -= dt; day.sayWait -= dt; move(dt);
+    // new requests
+    day.gap -= dt; const room = day.spawned < 2 && day.plan.n === 1 ? 1 : day.plan.together;
+    if (day.queue.length && day.gap <= 0 && day.alerts.length + (mini ? 1 : 0) < room) {
+      const q = day.queue.shift(); q.max = q.left = q.kind === 'get' ? 1e6 : day.plan.ring + 2; q.born = T; day.alerts.push(q); day.spawned++; day.gap = day.plan.n === 1 ? 1.5 : 1; Sound.play(q.spot === 'sofa' && q.kind === 'chore' ? 'amma' : 'alert');
+    }
+    for (const a of day.alerts.slice()) { a.left -= dt; if (a.left <= 0) { day.alerts.splice(day.alerts.indexOf(a), 1); day.missed++; Sound.play('miss'); note(`Missed: ${CHORES[a.spot].ask} You'll be ${Logic.LATE_PER_MISS} seconds later.`); } }
+    if (mini) {
+      mini.t += dt; mini.wait -= dt;
+      if (!mini.dropped && mini.t > 0.45) { mini.dropped = true; if (player.carry.length) putDown(mini.spot, mini.spot); }
+      if (mini.done) { mini.done += dt; if (mini.done > 0.45 && mini.dropped) { mini = null; player.busy = false; player.dir = 'down'; day.choresDone++; } }
+    } else if (!player.moving) { const s = goal || nearSpot(44); if (s && !path.length) { goal = null; arrive(s); } }
+    for (const p of day.placed) p.pop += dt * 5;
+    // CCTV never blinks: 20 frames a second
+    day.tapeT -= dt; if (day.tapeT <= 0) { day.tapeT += 0.05; day.tape.push({ x: player.x, y: player.y, dir: player.dir, moving: player.moving, walk: player.walk, busy: player.busy, carry: player.carry.slice(), specs: player.specs, placed: day.placed.map((p) => ({ item: p.item, spot: p.spot, slot: p.slot, pop: p.pop })), clock: clockNow(), alerts: day.alerts.map((a) => ({ spot: a.spot })) }); }
+    Sound.music(true, day.left < 12 ? 1.35 : 1.1);
+    const over = !day.queue.length && !day.alerts.length && !mini;
+    if (day.left <= 0 || over) { if (day.left > 0) day.left = 0; for (const a of day.alerts) if (a.kind === 'chore') day.missed++; mini = null; cabHere(); }
+  }
+  function cabHere() {
+    player.busy = false; player.moving = false; path = []; goal = null; says = []; toast = null;
+    // Pickups you never reached are still sitting where they were.
+    for (const it of day.plan.items) if (!day.got[it] && !player.carry.includes(it) && !day.placed.some((p) => p.item === it)) day.placed.push({ item: it, spot: ITEMS[it].from, slot: 0, pop: 9, never: true, seen: true });
+    day.alerts = []; day.searchMax = day.searchLeft = Logic.searchTime(day.plan, day.missed, day.mutters);
+    for (const it of player.carry) day.got[it] = 'hand'; for (const it in day.got) if (day.got[it]) day.collected++;
+    player.carry = []; Sound.music(false); Sound.play('horn'); setMode('cab');
+  }
+
+  // ---------- search ----------
+  const EMPTY = {
+    door: ['Just the door.'], bowl: ['Empty. Judging me.', 'Still empty.'], fridge: ['Curd. More curd.', 'One very old lemon.'], stove: ['Milk skin. Ew.', 'Only chai.'], washer: ['One sock. Whose?', 'Wet jeans.'],
+    desk: ['47 open tabs.', 'A pen with no ink.'], pooja: ['Not here. Sorry, God.', 'Only incense.'], wardrobe: ['The chair pile won.', 'Hangers. So many hangers.'], plant: ['Mud.', 'A happy tulsi.'],
+    table: ["Yesterday's news.", 'Crumbs.'], sofa: ['A biscuit from 2023.', '2 rupees!'], iron: ['One warm shirt.', 'Wrinkles.'], bed: ['Under the bed: dust.', 'So tempting.'], washroom: ['Four empty shampoos.', 'My tired face.'],
+  };
+  const remaining = () => day.placed.filter((p) => !p.taken);
+  function look(spot) { day.looking = { spot, t: 0 }; player.dir = 'up'; path = []; goal = null; player.busy = true; }
+  function take(list) { for (const p of list) { p.taken = true; day.collected++; day.got[p.item] = 'found'; } Sound.play('found'); player.mood = 'happy'; }
+  function patSelf() {
+    const p = remaining().find((q) => q.spot === 'head');
+    if (p) { take([p]); player.specs = false; speak('They were on my HEAD?!', 2.4); } else { speak('Pockets? Pyjamas have no pockets.', 1.4); Sound.play('empty'); }
+  }
+  function finishLook(spot) {
+    day.looking = null; player.busy = false;
+    const here = remaining().filter((p) => p.spot === spot);
+    if (here.length) { take(here); speak(`${cap(ITEMS[here[0].item].name)}! ${cap(WHERE[spot])}!`); return; }
+    if (spot === 'door') { if (!remaining().length) return leave(true); speak(`Can't go without ${remaining().length} more.`, 1.6); Sound.play('empty'); return; }
+    day.checks[spot] = (day.checks[spot] || 0) + 1; day.wrong++; player.mood = 'panic'; Sound.play('empty');
+    const e = EMPTY[spot]; speak(e[(day.checks[spot] - 1) % e.length], 1.5);
+  }
+  function retrace() { if (mode !== 'search' || day.retraced) return; day.retraced = true; day.ghost = { i: 0 }; note('Following yourself. You stopped at each glowing step.', 4); Sound.play('tape'); }
+  function updateSearch(dt) {
+    const before = Math.ceil(day.searchLeft); day.searchLeft -= dt; if (day.searchLeft < 8 && Math.ceil(day.searchLeft) !== before) Sound.play('tick');
+    move(dt); if (day.searchLeft < 7 && player.mood !== 'happy') player.mood = 'panic';
+    if (day.looking) { day.looking.t += dt; if (day.looking.t > 0.42) finishLook(day.looking.spot); }
+    else if (goal && !path.length) look(goal);
+    const left = remaining();
+    if (left.length === 1 && left[0].spot === 'head') { day.headWait = (day.headWait || 0) + dt; if (day.headWait > 3.5 && !toast) note('You have looked everywhere except at yourself.', 5); }
+    if (day.ghost) { day.ghost.i += dt * (day.tape.length / 5); if (day.ghost.i >= day.tape.length) day.ghost = null; }
+    Sound.music(true, day.searchLeft < 8 ? 1.8 : 1.5);
+    if (mode === 'search' && day.searchLeft <= 0) leave(false);
+  }
+  function leave(caught) {
+    day.caught = caught; day.secondsLeft = Math.max(0, day.searchLeft); player.busy = false; day.looking = null; path = []; Sound.music(false); Sound.play(caught ? 'win' : 'lose');
+    day.score = Logic.score(day); says = []; toast = null; player.mood = caught ? 'happy' : 'panic'; setMode('out');
+  }
+
+  // ---------- CCTV ----------
+  function startTape() {
+    const clips = day.drops.slice().sort((a, b) => (a.said - b.said) || (!!a.taken - !!b.taken)).slice(0, 4).sort((a, b) => (a.spot === 'head') - (b.spot === 'head') || a.frame - b.frame);
+    if (!clips.length) return showResult();
+    tapeState = { clips, i: 0, t: 0, frozen: false }; Sound.play('tape'); setMode('tape');
+  }
+  const CLIP = 2.9, FREEZE = 2.3;
+  function nextClip() { tapeState.i++; tapeState.t = 0; tapeState.frozen = false; if (tapeState.i >= tapeState.clips.length) showResult(); else Sound.play('tape'); }
+  function updateTape(dt) { tapeState.t += dt; if (!tapeState.frozen && tapeState.t > CLIP) { tapeState.frozen = true; Sound.play('freeze'); } if (tapeState.t > CLIP + FREEZE) nextClip(); }
+  function showResult() {
+    const prev = history[history.length - 1]; day.insight = Logic.insight(day, prev); history.push(day);
+    const sum = history.reduce((s, d) => s + d.score, 0); if (sum > best) { best = sum; try { localStorage.setItem('oops-best', best); } catch (e) {} }
+    setMode('result');
+  }
+  function next() { if (day.plan.n === 3 && !endless) return setMode('report'); if (endless && !day.caught) return setMode('report'); openDay(day.plan.n + 1); }
+  function restart() { history = []; endless = false; seed = (seed * 31 + 17) % 1e9; openDay(1); }
+
+  // ---------- drawing helpers ----------
+  function button(x, y, w, h, label, fn, o = {}) {
+    const over = mouse.x > x && mouse.x < x + w && mouse.y > y && mouse.y < y + h && !o.off;
+    rr(ctx, x, y + 5, w, h, 14, o.off ? '#b9aeb6' : o.shade || '#b81f52'); rr(ctx, x, y + (over ? 2 : 0), w, h, 14, o.off ? '#d8d0d4' : o.fill || C.pink);
+    text(ctx, label, x + w / 2, y + h / 2 + (over ? 2 : 0), o.size || 24, o.off ? '#756a78' : o.ink || '#fff', { max: w - 18 });
+    if (!o.off) buttons.push({ x, y, w, h, fn });
+  }
+  function bubble(x, y, w, h, fill, tipX) {
+    rr(ctx, x + 3, y + 5, w, h, 14, 'rgba(60,20,50,.25)'); poly(ctx, [[tipX - 9, y + h - 2], [tipX + 9, y + h - 2], [tipX, y + h + 12]], fill); rr(ctx, x, y, w, h, 14, fill);
+  }
+  const clampX = (x, w) => Math.max(10, Math.min(W - w - 10, x));
+  function headY(spot) { return SPOTS[spot].box[1]; }
+
+  function drawAlerts() {
+    for (const a of day.alerts) {
+      const get = a.kind === 'get', s = get ? ITEMS[a.item].ask : CHORES[a.spot].ask, box = SPOTS[a.spot].box, cx = box[0] + box[2] / 2;
+      ctx.font = `800 20px ${Art.FONT}`; const w = ctx.measureText(s).width + 66, bounce = Math.max(0, 1 - (T - a.born) * 4) * 16 + Math.sin(T * 6 + a.born) * 2;
+      const x = clampX(cx - w / 2, w), y = Math.max(78, headY(a.spot) - 56) - bounce;
+      bubble(x, y, w, 44, get ? '#ffe27a' : '#fff', Math.max(x + 20, Math.min(x + w - 20, cx)));
+      if (get) item(ctx, a.item, x + 27, y + 22, 0.92);
+      else { const r = a.left / a.max; oval(ctx, x + 26, y + 22, 14, 14, '#ffd9d3'); ctx.beginPath(); ctx.moveTo(x + 26, y + 22); ctx.arc(x + 26, y + 22, 14, -Math.PI / 2, -Math.PI / 2 + r * 6.283); ctx.fillStyle = C.coral; ctx.fill(); text(ctx, '!', x + 26, y + 22, 20, '#fff'); }
+      text(ctx, s, x + 50, y + 22, 20, C.ink, { align: 'left' });
+    }
+  }
+  function drawSays() {
+    for (const s of says) {
+      ctx.font = `800 22px ${Art.FONT}`; const w = ctx.measureText(s.s).width + 34, x = clampX(player.x - w / 2, w), y = Math.max(72, player.y - 214);
+      bubble(x, y, w, 42, C.ink, Math.max(x + 18, Math.min(x + w - 18, player.x))); text(ctx, s.s, x + w / 2, y + 21, 22, '#fff');
+    }
+  }
+  function drawMini() {
+    const w = 400, h = mini.options ? 150 : 128, left = player.x < W / 2;
+    let x = left ? player.x + 95 : player.x - 95 - w, y = Math.max(280, Math.min(H - h - 24, player.y - 40)); x = clampX(x, w);
+    if (mini.wait > 0) x += Math.sin(T * 60) * 6;
+    rr(ctx, x + 4, y + 7, w, h, 18, 'rgba(60,20,50,.3)'); rr(ctx, x, y, w, h, 18, mini.done ? '#c9f3d2' : C.paper);
+    text(ctx, mini.done ? 'Done!' : mini.type === 'amma' ? `Amma: “${mini.prompt}”` : mini.prompt, x + w / 2, y + 32, 25, C.ink, { max: w - 30 });
+    if (mini.type === 'needle') {
+      rr(ctx, x + 28, y + 60, w - 56, 26, 13, '#e6dcea'); rr(ctx, x + 28 + (mini.at - mini.width / 2) * (w - 56), y + 60, mini.width * (w - 56), 26, 8, '#35b85c');
+      const n = x + 28 + needle() * (w - 56); rr(ctx, n - 5, y + 52, 10, 42, 5, C.ink); text(ctx, 'Click or press Space', x + w / 2, y + 109, 16, '#6d5d7d', { w: 600 });
+    } else if (mini.type === 'mash') {
+      for (let i = 0; i < mini.need; i++) rr(ctx, x + 30 + i * 69, y + 58, 62, 28, 9, i < mini.hits ? C.marigold : '#e6dcea'); text(ctx, 'Click or press Space, fast', x + w / 2, y + 108, 16, '#6d5d7d', { w: 600 });
+    } else mini.options.forEach((o, i) => { const bx = x + 14 + i * 126; button(bx, y + 64, 120, 54, o, () => tapMini(i), { size: 19, fill: mini.done && mini.options[i] === mini.right ? '#35b85c' : '#2768d8', shade: '#1b4a9e' }); text(ctx, String(i + 1), bx + 60, y + 135, 14, '#6d5d7d', { w: 600 }); });
+    if (!mini.options) buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => tapMini() });
+  }
+  function hud() {
+    // clock on the left, tools on the right
+    const search = mode === 'search', left = search ? day.searchLeft : day.left, p = search ? left / day.searchMax : left / day.plan.rush;
+    rr(ctx, 14, 12, 330, 48, 15, C.ink);
+    if (search) { text(ctx, 'Cab leaves in', 30, 37, 20, '#fff', { align: 'left' }); text(ctx, String(Math.max(0, Math.ceil(left))), 178, 37, 32, left < 8 ? '#ff8f7f' : C.marigold); }
+    else { const m = clockNow(), mm = String(Math.floor(m % 60)).padStart(2, '0'); text(ctx, `${day.name} 8:${mm === '30' ? '30' : mm}`, 30, 37, 22, '#fff', { align: 'left', max: 170 }); }
+    rr(ctx, 210, 29, 118, 14, 7, '#5b4a6b'); rr(ctx, 210, 29, Math.max(8, 118 * p), 14, 7, p < 0.3 ? C.coral : C.marigold);
+    if (search) {
+      const n = day.plan.items.length, w = n * 52 + 16, x = 356; rr(ctx, x, 12, w, 48, 15, C.paper);
+      day.plan.items.forEach((k, i) => { ctx.globalAlpha = day.got[k] ? 1 : 0.28; item(ctx, k, x + 34 + i * 52, 36, 1); ctx.globalAlpha = 1; if (day.got[k]) { oval(ctx, x + 50 + i * 52, 50, 9, 9, '#35b85c'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 46 + i * 52, 50); ctx.lineTo(x + 49 + i * 52, 53); ctx.lineTo(x + 54 + i * 52, 46); ctx.stroke(); } });
+      button(1000, 12, 212, 46, day.retraced ? 'Steps retraced' : 'Retrace steps (R)', retrace, { size: 20, off: day.retraced, fill: '#2768d8', shade: '#1b4a9e' });
+    } else if (day.plan.can.say) button(976, 12, 236, 46, 'Say it out loud (Q)', sayIt, { size: 20, off: day.sayWait > 0.5 });
+    if (toast) { ctx.font = `600 20px ${Art.FONT}`; const w = ctx.measureText(toast.s).width + 40; rr(ctx, W / 2 - w / 2, 672, w, 38, 12, C.ink); text(ctx, toast.s, W / 2, 691, 20, '#fff', { w: 600 }); }
+  }
+  function soundButton() {
+    const x = 1222, y = 12; rr(ctx, x, y, 46, 46, 14, C.paper); poly(ctx, [[x + 10, y + 18], [x + 17, y + 18], [x + 25, y + 11], [x + 25, y + 35], [x + 17, y + 28], [x + 10, y + 28]], C.ink); ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+    if (Sound.muted) { ctx.moveTo(x + 30, y + 18); ctx.lineTo(x + 38, y + 28); ctx.moveTo(x + 38, y + 18); ctx.lineTo(x + 30, y + 28); } else { ctx.arc(x + 26, y + 23, 6, -0.9, 0.9); ctx.moveTo(x + 34, y + 14); ctx.arc(x + 26, y + 23, 12, -0.85, 0.85); } ctx.stroke();
+    buttons.push({ x, y, w: 46, h: 46, fn: () => Sound.toggle() });
+  }
+  function world(extra) {
+    const st = { t: T, placed: [], alerts: [], player, clock: day ? clockNow() : 495, bowlOn: false, ...extra }; Art.scene(ctx, st);
+  }
+  function visible() { return mode === 'rush' ? day.placed : day.placed.filter((p) => p.seen && !p.taken); }
+  function bowlItems() { const list = Object.keys(day.got).filter((k) => day.got[k] === 'bowl'); list.forEach((k, i) => item(ctx, k, 222 + (i - (list.length - 1) / 2) * 17, 150, 0.8)); }
+  function stickies() { // things you said out loud stay marked
+    for (const p of remaining()) if (p.said || p.seen) {
+      const s = p.spot === 'head' ? [player.x + 46, player.y - 130] : [SPOTS[p.spot].put[0], Math.max(96, SPOTS[p.spot].box[1] - 18)], b = Math.sin(T * 5) * 3; rr(ctx, s[0] - 22, s[1] - 22 + b, 46, 46, 4, 'rgba(60,20,50,.25)'); rr(ctx, s[0] - 24, s[1] - 26 + b, 46, 46, 4, '#ffe27a'); item(ctx, p.item, s[0] - 1, s[1] - 3 + b, 0.95);
+    }
+  }
+
+  // ---------- screens ----------
+  function veil(a = 0.55) { ctx.fillStyle = `rgba(43,26,61,${a})`; ctx.fillRect(0, 0, W, H); }
+  function drawTitle() {
+    const spots = ['sofa', 'fridge', 'plant', 'iron']; world({ player: { ...newPlayer(640, 640), mood: Math.floor(T / 2) % 2 ? 'panic' : 'calm', specs: true }, placed: ['buds', 'wallet', 'keys', 'id'].map((k, i) => ({ item: k, spot: spots[i], slot: 0, pop: 9 })), bowlOn: true });
+    rr(ctx, 196, 214, 888, 218, 30, 'rgba(60,20,50,.3)'); rr(ctx, 190, 204, 888, 218, 30, C.pink); rr(ctx, 202, 216, 864, 194, 22, '#f5487f');
+    text(ctx, TITLE, 634, 288, 88, '#fff', { max: 820 }); text(ctx, 'A hidden object game where you’re the one who hid everything.', 634, 366, 27, '#fff', { w: 600, max: 820 });
+    button(520, 450, 240, 72, 'Play', () => { Sound.start(); Sound.play('click'); restart(); }, { size: 36, fill: C.marigold, shade: '#c98500', ink: C.ink });
+    rr(ctx, 340, 664, 600, 40, 12, C.ink); text(ctx, 'Click where you want to go, or use arrow keys and Space.', 640, 684, 20, '#fff', { w: 600 });
+  }
+  const CARDS = {
+    1: ['Get your things. Keep the flat alive.', 'Yellow bubbles are your things. White bubbles are chores. The cab comes at 8:30, and chores you miss make you later.', null],
+    2: ['New habit: say it out loud', 'See yourself putting something down? Press Q and say where. It stays marked when the cab comes. Mutter at nothing and you lose a second.', 'say'],
+    3: ['New habit: the key bowl', 'Walk to the bowl by the door while holding things and they’re safe. It costs you time. One more thing to carry today: your glasses.', 'bowl'],
+  };
+  function drawCard() {
+    world({ bowlOn: day.plan.can.bowl }); veil(0.45); const k = Math.min(1, modeT * 5), n = day.plan.n, c = CARDS[n] || ['Same flat. More noise.', 'Three things can ring at once now. The cab waits a little less every day. Miss it and the week ends.', null];
+    ctx.save(); ctx.translate(640, 350); ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k); ctx.translate(-640, -350);
+    rr(ctx, 336, 146, 616, 424, 22, 'rgba(30,10,40,.35)'); rr(ctx, 330, 138, 616, 424, 22, C.paper); rr(ctx, 330, 138, 616, 92, [22, 22, 0, 0], C.pink); for (const x of [450, 826]) { rr(ctx, x - 8, 118, 16, 44, 8, C.ink); }
+    text(ctx, day.name, 638, 188, 52, '#fff'); text(ctx, c[0], 638, 274, 32, C.ink, { max: 560 });
+    wrap(ctx, c[1], 520, 22).forEach((l, i) => text(ctx, l, 638, 322 + i * 30, 22, '#54446a', { w: 600 }));
+    const n2 = day.plan.items.length; day.plan.items.forEach((it, i) => item(ctx, it, 638 + (i - (n2 - 1) / 2) * 62, 446, 1.4));
+    ctx.restore(); button(538, 484, 200, 58, 'Go', () => { Sound.play('click'); setMode('rush'); }, { size: 28 });
+  }
+  function drawCab() {
+    world({ placed: modeT < 0.9 ? day.placed : visible().filter((p) => p.seen), bowlOn: day.plan.can.bowl }); bowlItems();
+    if (modeT > 0.8 && modeT < 1) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(0, 0, W, H); }
+    const x = Math.min(0, -1280 + modeT * 5200); ctx.save(); ctx.translate(x, 0); ctx.fillStyle = C.marigold; ctx.fillRect(0, 262, W, 184); for (let i = 0; i < 26; i++) { ctx.fillStyle = i % 2 ? '#fff' : C.ink; ctx.fillRect(i * 50, 262, 50, 14); ctx.fillStyle = i % 2 ? C.ink : '#fff'; ctx.fillRect(i * 50, 432, 50, 14); }
+    text(ctx, 'Your cab is here!', 640, 334, 74); text(ctx, modeT < 1.5 ? 'Driver: “I have reached. Where are you?”' : 'So... where did you put everything?', 640, 396, 28, C.ink, { w: 600 }); ctx.restore();
+  }
+  function drawOut() {
+    world({ player: day.caught && modeT > 0.4 ? null : player, bowlOn: day.plan.can.bowl }); veil(0.35); const k = Math.min(1, modeT * 6), h = 190 * k;
+    ctx.fillStyle = day.caught ? '#35b85c' : C.coral; ctx.fillRect(0, 360 - h / 2, W, h);
+    if (k === 1) { text(ctx, day.caught ? 'Caught it!' : 'Cab cancelled', 640, 336, 72, '#fff'); const m = remaining().length; text(ctx, day.caught ? `${Math.ceil(day.secondsLeft)} seconds to spare, everything in hand.` : m ? `₹60 fee, and ${m} ${m === 1 ? 'thing is' : 'things are'} still somewhere in this flat.` : 'You had everything. You just had to get to the door.', 640, 400, 28, '#fff', { w: 600 }); }
+  }
+  const tapeCanvas = document.createElement('canvas'); tapeCanvas.width = 640; tapeCanvas.height = 360; const tc = tapeCanvas.getContext('2d');
+  const noiseC = document.createElement('canvas'); noiseC.width = 160; noiseC.height = 90; { const n = noiseC.getContext('2d'), im = n.createImageData(160, 90); for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = Math.random() * 255; im.data[i + 3] = 255; } n.putImageData(im, 0, 0); }
+  function drawTape() {
+    const s = tapeState, d = s.clips[s.i]; if (!d) return; const ft = Math.min(s.t, CLIP), idx = Math.max(0, Math.min(day.tape.length - 1, Math.round(d.frame - 32 + ft * 20 * 0.86))), f = day.tape[idx];
+    const z = 1 + Math.min(1, ft / 2) * 0.9, sp = d.spot === 'head' ? [d.x, d.y - 128] : SPOTS[d.spot].put, cx = d.spot === 'head' ? d.x : (sp[0] + d.x) / 2, cy = d.spot === 'head' ? d.y - 85 : (sp[1] + d.y - 40) / 2;
+    const vw = W / z, vh = H / z, vx = Math.max(0, Math.min(W - vw, cx - vw / 2)), vy = Math.max(0, Math.min(H - vh, cy - vh / 2));
+    tc.save(); tc.scale(0.5 * z, 0.5 * z); tc.translate(-vx, -vy);
+    Art.scene(tc, { t: f.clock * 1.4, player: { ...f, mood: 'calm' }, placed: f.placed, alerts: f.alerts, clock: f.clock, bowlOn: day.plan.can.bowl }); tc.restore();
+    tc.globalCompositeOperation = 'saturation'; tc.fillStyle = '#808080'; tc.fillRect(0, 0, 640, 360); tc.globalCompositeOperation = 'multiply'; tc.fillStyle = '#b9dcc4'; tc.fillRect(0, 0, 640, 360);
+    tc.globalCompositeOperation = 'source-over'; tc.imageSmoothingEnabled = false; tc.globalAlpha = 0.09; const q = Math.floor(T * 24); tc.drawImage(noiseC, (q * 53) % 60, (q * 31) % 40, 100, 50, 0, 0, 640, 360); tc.globalAlpha = 1; tc.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < 360; y += 3) tc.fillRect(0, y, 640, 1); tc.fillStyle = 'rgba(255,255,255,.07)'; tc.fillRect(0, (T * 90) % 420 - 50, 640, 38);
+    ctx.drawImage(tapeCanvas, 0, 0, W, H);
+    const v = ctx.createRadialGradient(640, 360, 300, 640, 360, 760); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.65)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    if (Math.floor(T * 2) % 2 || s.frozen) oval(ctx, 44, 42, 9, 9, '#ff3b30'); const sec = Math.floor(f.clock * 60) % 60; text(ctx, `CCTV, ${day.name} 08:${String(Math.floor(f.clock % 60)).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 64, 43, 26, '#eafff0', { align: 'left' });
+    if (s.frozen) {
+      const px = (sp[0] - vx) * z, py = (sp[1] - vy) * z, k = Math.min(1, (s.t - CLIP) * 6); ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(px, py, 62 + (1 - k) * 160, 54 + (1 - k) * 140, -0.15, 0, 6.283 * k); ctx.stroke();
+      const name = ITEMS[d.item].name, line = d.said ? `${cap(name)} ${WHERE[d.spot]}. This time you noticed.` : `Oops. You put your ${name} ${WHERE[d.spot]}.`; ctx.fillStyle = 'rgba(20,10,30,.88)'; ctx.fillRect(0, 566, W, 154); text(ctx, line, 640, 618, 46, d.said ? '#b9f5c6' : '#fff', { max: 1200 }); text(ctx, `You were ${CHORES[d.chore].doing}.`, 640, 672, 28, C.marigold, { w: 600 });
+    } else text(ctx, 'Click to skip', 1250, 690, 18, '#eafff0', { align: 'right', w: 600 });
+    buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => { if (s.frozen || s.t > 0.4) nextClip(); } });
+  }
+  function drawResult() {
+    world({ bowlOn: day.plan.can.bowl, player: null }); veil(0.5); rr(ctx, 146, 58, 1000, 612, 26, 'rgba(30,10,40,.35)'); rr(ctx, 140, 50, 1000, 612, 26, C.paper);
+    rr(ctx, 140, 50, 1000, 70, [26, 26, 0, 0], day.caught ? '#35b85c' : C.coral); text(ctx, `${day.name}: ${day.caught ? 'caught the cab' : 'missed the cab'}`, 172, 86, 32, '#fff', { align: 'left' }); text(ctx, `${day.score} points`, 1108, 86, 28, '#fff', { align: 'right' });
+    const lines = day.insight.head.split(/ (?=Today,)/).flatMap((l) => wrap(ctx, l, 900, 38, 800)); lines.forEach((l, i) => text(ctx, l, 640, 170 + i * 44, 38)); const y0 = 170 + lines.length * 44;
+    day.insight.facts.slice(0, 2).forEach((l, i) => text(ctx, l, 640, y0 + 2 + i * 30, 22, '#54446a', { w: 600 }));
+    const its = day.plan.items, w = Math.min(230, 920 / its.length), y = 350;
+    its.forEach((k, i) => {
+      const x = 640 + (i - (its.length - 1) / 2) * w, d = day.drops.find((q) => q.item === k), got = day.got[k], bg = !got ? '#ffd9d3' : d && !d.said ? '#ffedb0' : '#d2f3d9'; rr(ctx, x - w / 2 + 7, y, w - 14, 176, 16, bg); item(ctx, k, x, y + 44, 1.7);
+      wrap(ctx, cap(got === 'bowl' ? 'in the bowl' : d ? WHERE[d.spot] : got === 'hand' ? 'never left your hand' : 'left where it was'), w - 34, 20, 800).forEach((l, j) => text(ctx, l, x, y + 94 + j * 23, 20));
+      text(ctx, !got ? 'Still lost' : got === 'bowl' ? 'Safe' : got === 'hand' ? 'Safe' : d && d.said ? 'Noticed, found' : 'Found', x, y + 152, 19, !got ? '#b3271c' : '#54446a', { w: 600 });
+    });
+    button(500, 574, 280, 62, day.plan.n === 3 && !endless ? 'See your report' : endless && !day.caught ? 'See your report' : `On to ${Logic.DAYS[day.plan.n % 7]}`, () => { Sound.play('click'); next(); }, { size: 26 });
+  }
+  function drawReport() {
+    ctx.fillStyle = C.wall; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#1ea195'; for (let i = 0; i < 12; i++) if (i % 2) ctx.fillRect(i * 107, 0, 107, H);
+    text(ctx, 'You never forgot where you put them.', 640, 84, 50, '#fff'); text(ctx, 'You never noticed putting them down.', 640, 144, 50, '#ffe27a');
+    const list = history.slice(-5), max = 5; rr(ctx, 190, 196, 900, 74 + list.length * 58, 22, C.paper); text(ctx, 'Things you caught yourself putting down, or put in the bowl', 640, 228, 23, '#54446a', { w: 600 });
+    list.forEach((d, i) => { const y = 256 + i * 58, w = 520; text(ctx, d.name, 220, y + 24, 25, C.ink, { align: 'left' }); const all = Logic.chances(d); for (let j = 0; j < all; j++) { const k = j < d.noticed; rr(ctx, 380 + j * (w / max + 2), y + 4, w / max - 6, 40, 9, k ? C.marigold : '#e6dcea'); } text(ctx, all ? `${d.noticed} of ${all}` : 'None', 1060, y + 24, 25, C.ink, { align: 'right' }); });
+    const y = 256 + list.length * 58 + 44, sum = history.reduce((s, d) => s + d.score, 0); text(ctx, `${sum} points. Best ${best}. Cabs caught: ${history.filter((d) => d.caught).length} of ${history.length}.`, 640, y + 6, 26, '#fff', { w: 600 });
+    text(ctx, 'What helps in real life: say it out loud, and give your keys one home.', 640, y + 44, 24, '#fff', { w: 600 });
+    const by = Math.min(630, y + 92); const over = endless && !day.caught; if (!over) button(250, by, 250, 62, `Go on to ${Logic.DAYS[day.plan.n % 7]}`, () => { endless = true; openDay(day.plan.n + 1); }, { size: 24 });
+    button(515, by, 250, 62, T < copied ? 'Copied!' : 'Copy my result', share, { size: 24, fill: '#2768d8', shade: '#1b4a9e' }); button(780, by, 250, 62, 'New week', restart, { size: 24, fill: C.marigold, shade: '#c98500', ink: C.ink });
+  }
+  function share() {
+    const rows = history.map((d) => `${d.name.slice(0, 3)} ${d.plan.items.map((k) => (!d.got[k] ? '🟥' : (d.drops.find((q) => q.item === k) || { said: true }).said ? '🟩' : '🟨')).join('')} ${d.caught ? '🚕' : '❌'}`);
+    const s = `${TITLE}\n${rows.join('\n')}\n${location.origin.startsWith('http') ? location.origin + location.pathname : ''}`; copied = T + 2; Sound.play('click');
+    if (navigator.clipboard) navigator.clipboard.writeText(s).catch(() => {});
+  }
+
+  // ---------- loop ----------
+  function update(dt) {
+    T += dt; modeT += dt; Sound.tick(dt); for (const s of says) s.left -= dt; says = says.filter((s) => s.left > 0); if (toast && (toast.left -= dt) <= 0) toast = null;
+    if (mode === 'rush') updateRush(dt); else if (mode === 'search') updateSearch(dt);
+    else if (mode === 'cab' && modeT > 2.7) { setMode('search'); player.mood = 'calm'; if (!remaining().length) speak('Everything on me. Go go go!'); }
+    else if (mode === 'out' && modeT > 2.3) startTape(); else if (mode === 'tape') updateTape(dt);
+  }
+  function draw() {
+    buttons = [];
+    if (mode === 'title') drawTitle(); else if (mode === 'card') drawCard(); else if (mode === 'cab') drawCab(); else if (mode === 'out') drawOut(); else if (mode === 'tape') drawTape(); else if (mode === 'result') drawResult(); else if (mode === 'report') drawReport();
+    else {
+      const search = mode === 'search'; let ghost = null;
+      if (day.ghost) { ghost = { ...day.tape[Math.min(day.tape.length - 1, Math.floor(day.ghost.i))], carry: [], specs: false }; }
+      world({ placed: visible(), alerts: day.alerts, bowlOn: day.plan.can.bowl, ghost }); bowlItems();
+      if (search) {
+        if (day.ghost) for (const d of day.drops) if (d.frame < day.ghost.i) { ctx.globalAlpha = 0.4 + 0.3 * Math.sin(T * 10); oval(ctx, d.x, d.y, 34, 13, '#fff27a'); ctx.globalAlpha = 1; }
+        stickies(); const near = !path.length && nearSpot(), hov = Object.keys(SPOTS).find((k) => { const b = SPOTS[k].box; return mouse.x > b[0] && mouse.x < b[0] + b[2] && mouse.y > b[1] && mouse.y < b[1] + b[3]; }) || near;
+        if (hov && !says.length) { const b = SPOTS[hov].box, s = hov === 'door' ? 'Leave' : SPOTS[hov].label; ctx.font = `800 18px ${Art.FONT}`; const w = ctx.measureText(s).width + 24, x = clampX(b[0] + b[2] / 2 - w / 2, w), y = Math.max(66, b[1] - 32); rr(ctx, x, y, w, 28, 9, C.ink); text(ctx, s, x + w / 2, y + 14, 18, '#fff'); }
+        if (!remaining().length) { const b = Math.sin(T * 9) * 6; poly(ctx, [[74, 268 + b], [118, 268 + b], [96, 244 + b]], C.pink); rr(ctx, 40, 268 + b, 112, 34, 10, C.pink); text(ctx, 'Run!', 96, 285 + b, 24, '#fff'); }
+      } else drawAlerts();
+      if (mini) drawMini(); drawSays(); hud();
+    }
+    soundButton();
+    if (mini && mini.options == null && buttons.length > 1) buttons.push(buttons.splice(buttons.findIndex((b) => b.w === W), 1)[0]);
+    if (mode === 'tape') buttons.push(buttons.shift());
+  }
+  let last = 0;
+  function frame(ms) {
+    const r = canvas.getBoundingClientRect(), k = Math.min(2, Math.max(1, (r.width * (window.devicePixelRatio || 1)) / W)), w = Math.round(W * k);
+    if (canvas.width !== w) { canvas.width = w; canvas.height = Math.round(H * k); }
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms; update(dt); draw(); requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
+  canvas.addEventListener('pointermove', (e) => { mouse = at(e); canvas.style.cursor = buttons.some((b) => b.w < W && mouse.x > b.x && mouse.x < b.x + b.w && mouse.y > b.y && mouse.y < b.y + b.h) ? 'pointer' : 'default'; });
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); canvas.focus(); Sound.start(); const m = (mouse = at(e)); if (e.pointerType === 'touch') setTimeout(() => { mouse = { x: -99, y: -99 }; }, 120);
+    const b = buttons.find((q) => m.x > q.x && m.x < q.x + q.w && m.y > q.y && m.y < q.y + q.h); if (b) return b.fn();
+    if ((mode !== 'rush' && mode !== 'search') || mini) return;
+    if (mode === 'search' && !day.looking && Math.abs(m.x - player.x) < 30 && m.y < player.y && m.y > player.y - 165 && !Object.values(SPOTS).some((s) => m.x > s.box[0] && m.x < s.box[0] + s.box[2] && m.y > s.box[1] && m.y < s.box[1] + s.box[3] && m.y < player.y - 118)) return patSelf();
+    let spot = Object.keys(SPOTS).find((k) => { const q = SPOTS[k].box; return m.x > q[0] - 4 && m.x < q[0] + q[2] + 4 && m.y > q[1] - 4 && m.y < q[1] + q[3] + 8; });
+    if (!spot && mode === 'rush') { const a = day.alerts.find((q) => Math.abs(m.x - (SPOTS[q.spot].box[0] + SPOTS[q.spot].box[2] / 2)) < 130 && Math.abs(m.y - (Math.max(78, headY(q.spot) - 56) + 22)) < 30); if (a) spot = a.spot; }
+    if (day.looking) return; if (spot) walkTo(...SPOTS[spot].stand, spot); else walkTo(m.x, m.y);
+  });
+  const MAP = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
+  addEventListener('keydown', (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (MAP[k]) { keys[MAP[k]] = true; e.preventDefault(); return; } if (e.repeat) { if (k === ' ') e.preventDefault(); return; }
+    if (k === 'm') Sound.toggle(); if (k === 'q') sayIt(); if (k === 'r') retrace();
+    if (mini && mini.options && '123'.includes(k)) tapMini(+k - 1);
+    if (k === ' ' || k === 'Enter') {
+      e.preventDefault(); Sound.start(); if (mini) return void (mini.options || tapMini());
+      if (mode === 'search') { if (!day.looking) { const s = nearSpot(60); s ? look(s) : patSelf(); } } else if (mode === 'tape') nextClip(); else if (mode !== 'rush') { const b = buttons.find((q) => q.w > 60); if (b) b.fn(); }
+    }
+  });
+  addEventListener('keyup', (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (MAP[k]) keys[MAP[k]] = false; });
+  addEventListener('blur', () => { keys = {}; });
+
+  // Read-only peek used by the automated play-tests.
+  window.peek = () => ({ mode, modeT, T, player, mini: mini && { ...mini, needle: mini.type === 'needle' ? needle() : 0 }, day, history, buttons: buttons.map(({ x, y, w, h }) => ({ x, y, w, h })) });
+  (document.fonts ? Promise.all([document.fonts.load('800 20px "Baloo 2"'), document.fonts.load('600 20px "Baloo 2"')]).catch(() => {}) : Promise.resolve()).then(() => requestAnimationFrame(frame));
+})();
