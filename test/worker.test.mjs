@@ -105,3 +105,13 @@ test('when every model fails the game is told so', async () => {
   const r = await call('/api/plan', { days }, [new Error('quota'), new Error('quota')]);
   assert.equal(r.status, 503);
 });
+
+test('Amma may not say no to a right guess', () => {
+  const missing = [{ item: 'keys', spot: 'stove' }];
+  const guess = 'Are my keys near the stove?';
+  assert.ok(checkAmma({ item: 'keys', say: 'Aiyo, no! Think again.' }, missing, guess).problem);
+  assert.equal(
+    checkAmma({ item: 'keys', say: 'Yes! Run and look, kanna.' }, missing, guess).say,
+    'Yes! Run and look, kanna.',
+  );
+});

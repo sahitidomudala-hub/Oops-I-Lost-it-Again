@@ -2,7 +2,7 @@
 // If the line is down the game carries on without her, and never pretends a written line came from the AI.
 (function (root) {
   // The Worker serves the game too, so the address is only needed on other hosts.
-  const WORKER = '';
+  const WORKER = 'https://oops-i-lost-it-again.sahitidomudala.workers.dev';
   const own = /\.workers\.dev$|^localhost$|^127\./.test(location.hostname);
   const base = own ? '' : WORKER;
   const possible = own || !!WORKER;
