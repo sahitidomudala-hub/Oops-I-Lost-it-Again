@@ -5,7 +5,7 @@
   const WORKER = 'https://oops-i-lost-it-again.sahitidomudala.workers.dev';
   const own = /\.workers\.dev$|^localhost$|^127\./.test(location.hostname);
   const base = own ? '' : WORKER;
-  const possible = own || !!WORKER;
+  const possible = own || !!location.hostname; // opened as a file, the game plays without her
   let online = false;
 
   const $ = (id) => document.getElementById(id);

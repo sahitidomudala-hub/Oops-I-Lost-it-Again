@@ -58,13 +58,13 @@ Models, all on the Cloudflare Workers AI free allowance: Gemma 4 26B for Amma, L
 
 ## Scoring
 
-Three stars a day: one for catching the cab, one for noticing at least half of what you put down, and one for finding everything with no more than one wrong place.
+Three stars a day: one for catching the cab, one for noticing at least half of what you put down, and one for finding everything with no more than one wrong place. The noticing star is free on Monday, before you have learnt how.
 
 Points: 100 for each thing you leave with, 50 for each time you catch yourself, 20 for each chore, and 200 plus 5 a second for catching the cab. A missed chore makes you 4 seconds later.
 
 ## Puzzles and checks
 
-There is no hand-made puzzle file. Each day is generated from a seed, and pressing **Play** gives everyone the same week on the same date, so results can be compared. **New week** is random.
+There is no hand-made puzzle file. Monday is the lesson: you start with your keys in your hand, and the same two interruptions always come. Every other day is generated from a seed, and pressing **Play** gives everyone the same week on the same date, so results can be compared. **New week** is random.
 
 `npm test` checks 2,700 generated days: every item appears once, every pickup is followed by a chore, and chores don't repeat except for the planned Thursday revisit. It also checks that the reports only say things that are true of your play, and that Amma's bad answers are refused.
 
