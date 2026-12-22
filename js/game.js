@@ -1357,14 +1357,17 @@
     ctx.translate(0, (1 - k) ** 3 * 500);
     plate(110, 44, 1060, 632, 28, C.paper);
     sign('What is this?', 150, 96, 38, '#ffcf3d', { align: 'left' });
-    text(ctx, 'A game about losing things you were just holding.', 436, 100, 29, C.ink, { align: 'left', max: 700 });
+    text(ctx, 'A game about how our scattered attention makes us forget.', 436, 100, 29, C.ink, {
+      align: 'left',
+      max: 700,
+    });
     sign('Why?', 150, 160, 38, '#ff6f9f', { align: 'left' });
-    text(ctx, 'I lose my things all the time. I don’t forget where I put them.', 436, 150, 23, '#54446a', {
+    text(ctx, 'I lose my things all the time, because my mind is on five others.', 436, 150, 23, '#54446a', {
       align: 'left',
       w: 600,
       max: 700,
     });
-    text(ctx, 'I never notice putting them down.', 436, 180, 23, '#54446a', { align: 'left', w: 600, max: 700 });
+    text(ctx, 'I never even notice putting them down.', 436, 180, 23, '#54446a', { align: 'left', w: 600, max: 700 });
     const steps = [
       ['1. Grab', Logic.TALE.grab, '#ffe27a'],
       ['2. Oops', 'Something rings. You put things down to deal with it.', '#ffd2cc'],

@@ -116,3 +116,17 @@ test('Amma may not say no to a right guess', () => {
     'Yes! Run and look, kanna.',
   );
 });
+
+test('Amma remembers the call so far, trimmed to the last few turns', async () => {
+  const talk = Array.from({ length: 9 }, (_, i) => ({
+    me: `question ${i}`,
+    amma: i === 8 ? 'x'.repeat(900) : 'Think, kanna.',
+  }));
+  const r = await call('/api/amma', { question: 'was it before that?', missing, talk: [...talk, null, 'junk'] }, [
+    say('Yes, just before. What was beeping?'),
+  ]);
+  const seen = r.asked[0].input.messages[1].content;
+  assert.match(seen, /question 8/);
+  assert.doesNotMatch(seen, /question 5/);
+  assert.ok(seen.length < 2000);
+});

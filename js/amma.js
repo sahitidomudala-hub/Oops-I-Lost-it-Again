@@ -53,6 +53,7 @@
 
   // ---------- the call screen ----------
   let call = null,
+    said = [], // this call so far, so she can follow what "it" means
     recorder = null;
   const status = (s, mood = '') => {
     $('amma-status').textContent = s;
@@ -73,6 +74,7 @@
   // details: { missing, habits, onAnswer(answer), onClose() }
   function open(details) {
     call = details;
+    said = [];
     $('amma-talk').replaceChildren();
     $('call').hidden = false;
     busy(false);
@@ -105,12 +107,13 @@
     if (body.question) line('me', body.question);
     status(body.audio ? 'Amma is listening...' : 'Amma is thinking...', 'thinking');
     const facts = mine.missing.map(({ item, spot, chore, sight, passed }) => ({ item, spot, chore, sight, passed }));
-    const r = await post('/api/amma', { ...body, missing: facts, habits: mine.habits }, 14);
+    const r = await post('/api/amma', { ...body, missing: facts, habits: mine.habits, talk: said }, 14);
     if (call !== mine) return;
     if (body.audio && r.heard) line('me', r.heard);
     busy(false);
     if (r.say) {
       line('amma', r.say);
+      said = [...said, { me: r.heard || body.question, amma: r.say }].slice(-4);
       status('Ask again, or hang up and go look.', 'talking');
       speak(r.say);
       const clue = mine.onAnswer(r);

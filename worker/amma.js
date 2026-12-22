@@ -65,7 +65,15 @@ export function readMissing(list) {
     }));
 }
 
-export function ammaPrompt(question, missing, habits) {
+// The last few turns of this call. The browser sends them, so they are trimmed like everything else.
+export function readTalk(list) {
+  return (Array.isArray(list) ? list : [])
+    .slice(-4)
+    .map((t) => ({ me: clean(t && t.me, 160), amma: clean(t && t.amma) }))
+    .filter((t) => t.me && t.amma);
+}
+
+export function ammaPrompt(question, missing, habits, talk = []) {
   const guess = placesIn(question);
   const facts = missing.map((m) => {
     const said = guess.length
@@ -86,12 +94,13 @@ Rules:
 - Use only the facts below. Never make up an event.
 - If they guessed a place, the facts tell you if it is right. Answer that first: yes or no.
 - Pick the one missing thing they asked about. If they didn't say, pick any.
+- Remember what was already said in this call. Follow on from it, and give a new hint instead of repeating one.
 - If they talk about something else, answer in a few words like a mother would, then get back to the search.
 Reply with JSON only: {"item": "<id of the missing thing>", "say": "<what you say>"}`,
     },
     {
       role: 'user',
-      content: `What you know:\n${facts.join('\n')}\n${habits ? `Their habits this week: ${habits}\n` : ''}\nThey say: "${question}"`,
+      content: `What you know:\n${facts.join('\n')}\n${habits ? `Their habits this week: ${habits}\n` : ''}${talk.length ? `\nThis call so far:\n${talk.map((t) => `They said: "${t.me}"\nYou said: "${t.amma}"`).join('\n')}\n` : ''}\nThey say now: "${question}"`,
     },
   ];
 }

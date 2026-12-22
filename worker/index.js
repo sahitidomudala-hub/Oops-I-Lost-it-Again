@@ -1,5 +1,15 @@
 // Small Cloudflare Worker: serves the game and gives Amma a voice through Workers AI.
-import { ammaPrompt, askChecked, checkAmma, checkPlan, clean, planPrompt, readDays, readMissing } from './amma.js';
+import {
+  ammaPrompt,
+  askChecked,
+  checkAmma,
+  checkPlan,
+  clean,
+  planPrompt,
+  readDays,
+  readMissing,
+  readTalk,
+} from './amma.js';
 import Logic from '../js/logic.js';
 
 // Tried in order, so one busy model doesn't leave the player on hold.
@@ -14,23 +24,33 @@ const textOf = (r) => {
   return r.response ?? (choice && (choice.message ? choice.message.content : choice.text)) ?? '';
 };
 
-async function think(env, messages, check, max_tokens) {
+const within = (promise, ms) => {
+  let timer;
+  const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('too slow')), ms)));
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
+
+// patience: how long one model gets before the next one is tried
+async function think(env, messages, check, max_tokens, patience) {
   const notes = [];
   for (const model of TALKERS) {
     const started = Date.now();
     try {
-      const out = await askChecked(
-        async (m) =>
-          textOf(
-            await env.AI.run(model, {
-              messages: m,
-              max_tokens,
-              temperature: 0.7,
-              chat_template_kwargs: { enable_thinking: false },
-            }),
-          ),
-        messages,
-        check,
+      const out = await within(
+        askChecked(
+          async (m) =>
+            textOf(
+              await env.AI.run(model, {
+                messages: m,
+                max_tokens,
+                temperature: 0.7,
+                chat_template_kwargs: { enable_thinking: false },
+              }),
+            ),
+          messages,
+          check,
+        ),
+        patience,
       );
       if (!out.problem) return { ...out, model, ms: Date.now() - started };
       notes.push(`${model}: ${out.problem}`);
@@ -59,9 +79,10 @@ async function amma(env, body) {
   if (!question) return [422, { error: 'heard nothing' }];
   const out = await think(
     env,
-    ammaPrompt(question, missing, clean(body.habits, 200)),
+    ammaPrompt(question, missing, clean(body.habits, 200), readTalk(body.talk)),
     (raw) => checkAmma(raw, missing, question),
     160,
+    6000,
   );
   return out ? [200, { ...out, heard: question }] : [503, { error: 'line busy', heard: question }];
 }
@@ -70,7 +91,7 @@ async function plan(env, body) {
   const days = readDays(body.days);
   if (!days.length) return [400, { error: 'no days yet' }];
   const next = Logic.DAYS.includes(body.next) ? body.next : 'tomorrow';
-  const out = await think(env, planPrompt(days, next), (raw) => checkPlan(raw, days), 420);
+  const out = await think(env, planPrompt(days, next), (raw) => checkPlan(raw, days), 420, 9000);
   return out ? [200, out] : [503, { error: 'line busy' }];
 }
 
