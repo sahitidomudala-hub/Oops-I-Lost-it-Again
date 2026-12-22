@@ -70,7 +70,7 @@ There is no hand-made puzzle file. Monday is the lesson: you start with your key
 
 ## Tech
 
-A game engine, a seeded day generator, an event log, a CCTV recorder and replay, and a synth for all the sound, in plain JavaScript, plus a Cloudflare Worker that runs Amma. All art is drawn in code. It was built with help from Claude.
+A game engine, a seeded day generator, an event log, a CCTV recorder and replay, and a synth for all the sound, in plain JavaScript, plus a Cloudflare Worker that runs Amma. All art is drawn in code.
 
 ```
 js/logic.js      rules, day generator, scoring, reports (tested)
