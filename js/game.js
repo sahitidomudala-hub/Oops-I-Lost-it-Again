@@ -27,6 +27,8 @@
     endless = false,
     daily = true,
     bits = [];
+  let focus = null; // last place the player pointed, for the CCTV
+  let introDone = false;
   let best = 0;
   try {
     best = +localStorage.getItem('oops-best') || 0;
@@ -257,6 +259,9 @@
       held: T - day.hold[it],
       alerts: day.alerts.length,
       said: false,
+      sight: 0,
+      passed: 0,
+      focus,
       frame: day.tape.length,
       pop: 0,
       x: player.x,
@@ -433,7 +438,16 @@
         arrive(s);
       }
     }
-    for (const p of day.placed) p.pop += dt * 5;
+    for (const p of day.placed) {
+      p.pop += dt * 5;
+      p.sight += dt;
+      const gap = dist(...SPOTS[p.chore].stand, player.x, player.y);
+      if (gap > 230) p.left = true;
+      else if (gap < 140 && p.left) {
+        p.left = false;
+        p.passed++;
+      }
+    }
     // CCTV never blinks: 20 frames a second
     day.tapeT -= dt;
     if (day.tapeT <= 0) {
@@ -447,6 +461,7 @@
         busy: player.busy,
         carry: player.carry.slice(),
         specs: player.specs,
+        focus,
         placed: day.placed.map((p) => ({ item: p.item, spot: p.spot, slot: p.slot, pop: p.pop })),
         clock: clockNow(),
         alerts: day.alerts.map((a) => ({ spot: a.spot })),
@@ -794,6 +809,29 @@
       });
     if (!mini.options) buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => tapMini() });
   }
+  // Ticks mean "you had it", which is not the same as "you have it".
+  function checklist(x, y, size, state) {
+    const gap = 52 * size;
+    day.plan.items.forEach((k, i) => {
+      const st = state(k, i),
+        cx = x + i * gap;
+      ctx.globalAlpha = st ? 1 : 0.28;
+      item(ctx, k, cx, y, size);
+      ctx.globalAlpha = 1;
+      if (!st) return;
+      const bx = cx + 16 * size,
+        by = y + 14 * size;
+      oval(ctx, bx, by, 10 * size, 10 * size, st === '?' ? C.coral : '#35b85c');
+      if (st === '?') return text(ctx, '?', bx, by, 17 * size, '#fff');
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3 * size;
+      ctx.beginPath();
+      ctx.moveTo(bx - 4 * size, by);
+      ctx.lineTo(bx - size, by + 3 * size);
+      ctx.lineTo(bx + 4 * size, by - 4 * size);
+      ctx.stroke();
+    });
+  }
   function hud() {
     // clock on the left, tools on the right
     const search = mode === 'search',
@@ -810,26 +848,10 @@
     }
     rr(ctx, 210, 29, 118, 14, 7, '#5b4a6b');
     rr(ctx, 210, 29, Math.max(8, 118 * p), 14, 7, p < 0.3 ? C.coral : C.marigold);
+    const wide = day.plan.items.length * 52 + 16;
+    rr(ctx, 356, 12, wide, 48, 15, C.paper);
+    checklist(390, 35, 1, (k) => (search ? day.got[k] && 'ok' : day.hold[k] != null && 'ok'));
     if (search) {
-      const n = day.plan.items.length,
-        w = n * 52 + 16,
-        x = 356;
-      rr(ctx, x, 12, w, 48, 15, C.paper);
-      day.plan.items.forEach((k, i) => {
-        ctx.globalAlpha = day.got[k] ? 1 : 0.28;
-        item(ctx, k, x + 34 + i * 52, 36, 1);
-        ctx.globalAlpha = 1;
-        if (day.got[k]) {
-          oval(ctx, x + 50 + i * 52, 50, 9, 9, '#35b85c');
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(x + 46 + i * 52, 50);
-          ctx.lineTo(x + 49 + i * 52, 53);
-          ctx.lineTo(x + 54 + i * 52, 46);
-          ctx.stroke();
-        }
-      });
       button(1000, 12, 212, 46, day.retraced ? 'Steps retraced' : 'Retrace steps (R)', retrace, {
         size: 20,
         off: day.retraced,
@@ -933,7 +955,8 @@
       () => {
         Sound.start();
         Sound.play('click');
-        restart(true);
+        if (introDone) restart(true);
+        else setMode('intro');
       },
       { size: 36, fill: C.marigold, shade: '#c98500', ink: C.ink },
     );
@@ -941,32 +964,55 @@
     text(ctx, 'Click where to go, or use arrow keys and Space. New flat every day.', 640, 684, 20, '#fff', { w: 600 });
   }
   const CARDS = {
-    1: [
-      'Get your things. Keep the flat alive.',
-      'Yellow bubbles are your things. White bubbles are chores. The cab comes at 8:30, and chores you miss make you later.',
-      null,
-    ],
+    1: ['Catch the cab with everything', ''],
     2: [
       'New habit: say it out loud',
-      'See yourself putting something down? Press Q and say where. It stays marked when the cab comes. Mutter at nothing and you lose a second.',
-      'say',
+      'See yourself putting something down? Press Q to say where. It stays marked when the cab comes.',
     ],
     3: [
       'New habit: the key bowl',
-      'Walk to the bowl by the door while holding things and they’re safe. It costs you time. One more thing to carry today: your glasses.',
-      'bowl',
+      'Put things in the bowl by the door and they stay safe, but the walk takes time. New today: your glasses.',
+    ],
+    4: [
+      'New problem: you move things too',
+      'Go back to a place and you may carry your things off again. Miss the cab and the week ends.',
     ],
   };
+  function drawSteps() {
+    const steps = [
+      ['Grab your things', 'Yellow bubbles', '#ffe27a'],
+      ['Do the chores', 'White bubbles', '#ffd9d3'],
+      ['Find it all, then run', 'Before the cab leaves', '#c9f3d2'],
+    ];
+    steps.forEach(([a, b, fill], i) => {
+      const x = 356 + i * 190;
+      rr(ctx, x, 300, 182, 168, 16, fill);
+      if (i === 0) {
+        item(ctx, 'keys', x + 52, 346, 1.5);
+        item(ctx, 'wallet', x + 128, 346, 1.4);
+      } else if (i === 1) {
+        oval(ctx, x + 91, 344, 27, 27, C.coral);
+        text(ctx, '!', x + 91, 344, 40, '#fff');
+      } else {
+        rr(ctx, x + 42, 336, 98, 32, 9, C.marigold);
+        rr(ctx, x + 60, 316, 58, 28, [12, 12, 0, 0], C.marigold);
+        rr(ctx, x + 66, 322, 21, 16, 3, '#8fd9ff');
+        rr(ctx, x + 91, 322, 21, 16, 3, '#8fd9ff');
+        for (const w of [62, 120]) {
+          oval(ctx, x + w, 368, 11, 11, C.ink);
+          oval(ctx, x + w, 368, 4, 4, '#fff');
+        }
+      }
+      text(ctx, a, x + 91, 408, 20, C.ink, { max: 168 });
+      text(ctx, b, x + 91, 436, 17, '#54446a', { w: 600, max: 168 });
+    });
+  }
   function drawCard() {
     world({ bowlOn: day.plan.can.bowl });
     veil(0.45);
     const k = Math.min(1, modeT * 5),
       n = day.plan.n,
-      c = CARDS[n] || [
-        'New problem: you move things too',
-        'Go back to a place and you may pick your things up again without noticing. Three things can ring at once, and the cab waits less each day. Miss it and the week ends.',
-        null,
-      ];
+      c = CARDS[Math.min(4, n)];
     ctx.save();
     ctx.translate(640, 350);
     ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
@@ -979,9 +1025,12 @@
     }
     text(ctx, day.name, 638, 188, 52, '#fff');
     text(ctx, c[0], 638, 274, 32, C.ink, { max: 560 });
-    wrap(ctx, c[1], 520, 22).forEach((l, i) => text(ctx, l, 638, 322 + i * 30, 22, '#54446a', { w: 600 }));
-    const n2 = day.plan.items.length;
-    day.plan.items.forEach((it, i) => item(ctx, it, 638 + (i - (n2 - 1) / 2) * 62, 446, 1.4));
+    if (n === 1) drawSteps();
+    else {
+      wrap(ctx, c[1], 520, 24).forEach((l, i) => text(ctx, l, 638, 324 + i * 32, 24, '#54446a', { w: 600 }));
+      const n2 = day.plan.items.length;
+      day.plan.items.forEach((it, i) => item(ctx, it, 638 + (i - (n2 - 1) / 2) * 66, 444, 1.5));
+    }
     ctx.restore();
     button(
       538,
@@ -1003,27 +1052,30 @@
       ctx.fillStyle = 'rgba(255,255,255,.75)';
       ctx.fillRect(0, 0, W, H);
     }
-    const x = Math.min(0, -1280 + modeT * 5200);
     ctx.save();
-    ctx.translate(x, 0);
+    ctx.translate(Math.min(0, -1280 + modeT * 5200), 0);
     ctx.fillStyle = C.marigold;
-    ctx.fillRect(0, 262, W, 184);
+    ctx.fillRect(0, 226, W, 300);
     for (let i = 0; i < 26; i++) {
       ctx.fillStyle = i % 2 ? '#fff' : C.ink;
-      ctx.fillRect(i * 50, 262, 50, 14);
+      ctx.fillRect(i * 50, 226, 50, 14);
       ctx.fillStyle = i % 2 ? C.ink : '#fff';
-      ctx.fillRect(i * 50, 432, 50, 14);
+      ctx.fillRect(i * 50, 512, 50, 14);
     }
-    text(ctx, 'Your cab is here!', 640, 334, 74);
-    text(
-      ctx,
-      modeT < 1.5 ? 'Driver: “I have reached. Where are you?”' : 'So... where did you put everything?',
-      640,
-      396,
-      28,
-      C.ink,
-      { w: 600 },
+    text(ctx, 'Your cab is here!', 640, 294, 74);
+    const n = day.plan.items.length,
+      lost = remaining().length,
+      flipped = (i) => modeT > 1.2 + i * 0.3;
+    rr(ctx, 640 - n * 52 - 16, 340, n * 104 + 32, 96, 24, C.paper);
+    checklist(640 - (n - 1) * 52, 384, 2, (k, i) =>
+      day.got[k] ? 'ok' : flipped(i) ? '?' : day.hold[k] != null ? 'ok' : false,
     );
+    const line = !flipped(n - 1)
+      ? 'You have everything, right?'
+      : lost
+        ? `You had ${lost === 1 ? 'one of these' : lost === n ? 'all of these' : 'these'} a minute ago. Go and find ${lost === 1 ? 'it' : 'them'}!`
+        : 'You do! Run to the door!';
+    text(ctx, line, 640, 474, 30, C.ink, { w: 800 });
     ctx.restore();
   }
   function drawOut() {
@@ -1067,31 +1119,18 @@
     }
     n.putImageData(im, 0, 0);
   }
-  function drawTape() {
-    const s = tapeState,
-      d = s.clips[s.i];
-    if (!d) return;
-    const ft = Math.min(s.t, CLIP),
-      idx = Math.max(0, Math.min(day.tape.length - 1, Math.round(d.frame - 32 + ft * 20 * 0.86))),
-      f = day.tape[idx];
-    const z = 1 + Math.min(1, ft / 2) * 0.9,
-      sp = d.spot === 'head' ? [d.x, d.y - 128] : SPOTS[d.spot].put,
-      cx = d.spot === 'head' ? d.x : (sp[0] + d.x) / 2,
-      cy = d.spot === 'head' ? d.y - 85 : (sp[1] + d.y - 40) / 2;
-    const vw = W / z,
-      vh = H / z,
-      vx = Math.max(0, Math.min(W - vw, cx - vw / 2)),
-      vy = Math.max(0, Math.min(H - vh, cy - vh / 2));
+  // Paint one recorded frame as security footage, seen by a camera { vx, vy, z }.
+  function drawFootage(f, cam, bowlOn, stamp, still) {
     tc.save();
-    tc.scale(0.5 * z, 0.5 * z);
-    tc.translate(-vx, -vy);
+    tc.scale(0.5 * cam.z, 0.5 * cam.z);
+    tc.translate(-cam.vx, -cam.vy);
     Art.scene(tc, {
       t: f.clock * 1.4,
-      player: { ...f, mood: 'calm' },
+      player: { mood: 'calm', ...f },
       placed: f.placed,
       alerts: f.alerts,
       clock: f.clock,
-      bowlOn: day.plan.can.bowl,
+      bowlOn,
     });
     tc.restore();
     tc.globalCompositeOperation = 'saturation';
@@ -1102,7 +1141,7 @@
     tc.fillRect(0, 0, 640, 360);
     tc.globalCompositeOperation = 'source-over';
     tc.imageSmoothingEnabled = false;
-    tc.globalAlpha = 0.09;
+    tc.globalAlpha = 0.07;
     const q = Math.floor(T * 24);
     tc.drawImage(noiseC, (q * 53) % 60, (q * 31) % 40, 100, 50, 0, 0, 640, 360);
     tc.globalAlpha = 1;
@@ -1116,49 +1155,200 @@
     v.addColorStop(1, 'rgba(0,0,0,.65)');
     ctx.fillStyle = v;
     ctx.fillRect(0, 0, W, H);
-    if (Math.floor(T * 2) % 2 || s.frozen) oval(ctx, 44, 42, 9, 9, '#ff3b30');
-    const sec = Math.floor(f.clock * 60) % 60;
-    text(
-      ctx,
-      `CCTV, ${day.name} 08:${String(Math.floor(f.clock % 60)).padStart(2, '0')}:${String(sec).padStart(2, '0')}`,
-      64,
-      43,
-      26,
-      '#eafff0',
-      { align: 'left' },
-    );
-    if (s.frozen) {
-      const px = (sp[0] - vx) * z,
-        py = (sp[1] - vy) * z,
-        k = Math.min(1, (s.t - CLIP) * 6);
-      oval(ctx, px, py, 56 * k, 48 * k, 'rgba(255,250,240,.82)');
-      item(ctx, d.item, px, py, z * 1.15);
-      ctx.strokeStyle = '#ff3b30';
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.ellipse(px, py, 62 + (1 - k) * 160, 54 + (1 - k) * 140, -0.15, 0, 6.283 * k);
-      ctx.stroke();
-      const name = ITEMS[d.item].name,
-        line =
-          day.moved[d.item] && !d.said
-            ? `Oops. You moved your ${name}. Now ${name === 'keys' || name === 'earphones' || name === 'glasses' ? 'they’re' : 'it’s'} ${WHERE[d.spot]}.`
-            : d.said
-              ? `${cap(name)} ${WHERE[d.spot]}. This time you noticed.`
-              : `Oops. You put your ${name} ${WHERE[d.spot]}.`;
-      ctx.fillStyle = 'rgba(20,10,30,.88)';
-      ctx.fillRect(0, 566, W, 154);
-      text(ctx, line, 640, 618, 46, d.said ? '#b9f5c6' : '#fff', { max: 1200 });
-      text(ctx, `You were ${CHORES[d.chore].doing}.`, 640, 672, 28, C.marigold, { w: 600 });
-    } else text(ctx, 'Click to skip', 1250, 690, 18, '#eafff0', { align: 'right', w: 600 });
-    buttons.push({
-      x: 0,
-      y: 0,
-      w: W,
-      h: H,
-      fn: () => {
-        if (s.frozen || s.t > 0.4) nextClip();
-      },
+    if (Math.floor(T * 2) % 2 || still) oval(ctx, 44, 42, 9, 9, '#ff3b30');
+    const two = (n) => String(Math.floor(n)).padStart(2, '0');
+    text(ctx, `CCTV, ${stamp} 08:${two(f.clock % 60)}:${two((f.clock * 60) % 60)}`, 64, 43, 26, '#eafff0', {
+      align: 'left',
     });
+  }
+  function aim(x, y, z) {
+    const vw = W / z,
+      vh = H / z;
+    return { z, vx: Math.max(0, Math.min(W - vw, x - vw / 2)), vy: Math.max(0, Math.min(H - vh, y - vh / 2)) };
+  }
+  // The freeze frame: ring the thing in colour and say what happened.
+  function drawCaught(cam, spot, kind, k, line, facts, good) {
+    const px = (spot[0] - cam.vx) * cam.z,
+      py = (spot[1] - cam.vy) * cam.z;
+    oval(ctx, px, py, 56 * k, 48 * k, 'rgba(255,250,240,.88)');
+    item(ctx, kind, px, py, cam.z * 1.15);
+    ctx.strokeStyle = '#ff3b30';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 62 + (1 - k) * 160, 54 + (1 - k) * 140, -0.15, 0, 6.283 * k);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(20,10,30,.9)';
+    ctx.fillRect(0, 560, W, 160);
+    text(ctx, line, 640, 610, 48, good ? '#b9f5c6' : '#fff', { max: 1200 });
+    text(ctx, facts, 640, 668, 28, C.marigold, { w: 600, max: 1200 });
+  }
+  function drawTape() {
+    const s = tapeState,
+      d = s.clips[s.i];
+    if (!d) return;
+    const ft = Math.min(s.t, CLIP),
+      f = day.tape[Math.max(0, Math.min(day.tape.length - 1, Math.round(d.frame - 32 + ft * 20 * 0.86)))],
+      head = d.spot === 'head',
+      sp = head ? [d.x, d.y - 128] : SPOTS[d.spot].put,
+      cam = aim(
+        head ? d.x : (sp[0] + d.x) / 2,
+        head ? d.y - 60 : (sp[1] + d.y - 10) / 2,
+        1 + Math.min(1, ft / 2) * 0.9,
+      );
+    drawFootage(f, cam, day.plan.can.bowl, day.name, s.frozen);
+    if (s.frozen) {
+      const name = ITEMS[d.item].name,
+        many = ['keys', 'buds', 'specs'].includes(d.item),
+        secs = Math.round(d.sight),
+        line = d.said
+          ? `${cap(name)} ${WHERE[d.spot]}. This time you noticed.`
+          : day.moved[d.item]
+            ? `Oops. You moved your ${name}. Now ${many ? 'they’re' : 'it’s'} ${WHERE[d.spot]}.`
+            : `Oops. You put your ${name} ${WHERE[d.spot]}.`,
+        doing = `You were ${CHORES[d.chore].doing}.`,
+        sat =
+          secs >= 3
+            ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${d.passed && !head ? `, and you walked past ${many ? 'them' : 'it'} ${d.passed === 1 ? 'once' : `${d.passed} times`}` : ''}.`
+            : '';
+      if (d.focus && !d.said) {
+        // Not just the character: this is where the player was pointing.
+        const mx = Math.max(30, Math.min(W - 190, (d.focus.x - cam.vx) * cam.z)),
+          my = Math.max(80, Math.min(510, (d.focus.y - cam.vy) * cam.z));
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.scale(1.7, 1.7);
+        ctx.strokeStyle = C.ink;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        poly(
+          ctx,
+          [
+            [0, 0],
+            [0, 20],
+            [5, 15.5],
+            [8.5, 23],
+            [12, 21.5],
+            [8.7, 14],
+            [15, 14],
+          ],
+          '#fff',
+        );
+        ctx.stroke();
+        ctx.restore();
+        rr(ctx, mx + 30, my + 14, 142, 32, 9, '#fff');
+        text(ctx, 'You were here', mx + 101, my + 30, 19, C.ink);
+      }
+      drawCaught(cam, sp, d.item, Math.min(1, (s.t - CLIP) * 6), line, d.said ? doing : doing + sat, d.said);
+    } else text(ctx, 'Click to skip', 1250, 690, 18, '#eafff0', { align: 'right', w: 600 });
+    buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => (s.frozen || s.t > 0.4) && nextClip() });
+  }
+
+  // ---------- opening: the whole joke in twelve seconds ----------
+  const DROP_AT = 3.1,
+    CAB_AT = 5.3,
+    TAPE_AT = 8.4,
+    INTRO_END = 14.2;
+  function introFrame(t) {
+    const p = newPlayer(760, 420),
+      glide = (a, b, t0, t1) => a + (b - a) * Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+    p.walk = t;
+    if (t < DROP_AT) p.carry = ['keys'];
+    if (t < 0.7) p.mood = 'happy';
+    else if (t < 2.4) {
+      p.moving = true;
+      p.dir = 'left';
+      p.x = glide(760, 300, 0.7, 2.4);
+      p.y = glide(420, 266, 0.7, 2.0);
+    } else if (t < 4) {
+      Object.assign(p, { x: 300, y: 266, dir: 'up', busy: true });
+    } else {
+      p.x = glide(300, 620, 4, 5.2);
+      p.y = glide(266, 400, 4, 5.2);
+      p.moving = t < 5.2;
+      p.dir = t < 5.2 ? 'right' : 'down';
+      p.mood = t < CAB_AT + 0.7 ? 'happy' : 'panic';
+    }
+    const placed = t >= DROP_AT ? [{ item: 'keys', spot: 'fridge', slot: 0, pop: (t - DROP_AT) * 5 }] : [];
+    return { ...p, placed, alerts: t > 0.6 && t < 2.5 ? [{ spot: 'fridge' }] : [], clock: 484 + t * 0.2 };
+  }
+  function endIntro() {
+    introDone = true;
+    says = [];
+    Sound.music(false);
+    restart(true);
+  }
+  function updateIntro(dt) {
+    const crossed = (t) => modeT >= t && modeT - dt < t;
+    Sound.music(modeT < CAB_AT, 1);
+    if (crossed(0.65)) Sound.play('alert');
+    if (crossed(DROP_AT)) Sound.play('tok');
+    if (crossed(2.7) || crossed(3.5)) Sound.play('hit');
+    if (crossed(CAB_AT)) Sound.play('horn');
+    if (crossed(6.7)) Sound.play('empty');
+    if (crossed(TAPE_AT)) Sound.play('tape');
+    if (crossed(TAPE_AT + 2.5)) Sound.play('freeze');
+    if (modeT > INTRO_END) endIntro();
+  }
+  function drawIntro() {
+    const t = modeT;
+    if (t < TAPE_AT) {
+      const f = introFrame(t),
+        lost = t > CAB_AT + 0.7;
+      player = f;
+      ctx.save();
+      const cam = aim(560, 300, 1.25);
+      ctx.scale(cam.z, cam.z);
+      ctx.translate(-cam.vx, -cam.vy);
+      Art.scene(ctx, { t: T, player: f, placed: lost ? [] : f.placed, alerts: f.alerts, clock: f.clock });
+      if (f.alerts.length) {
+        bubble(252, 0 + Math.max(4, cam.vy + 4), 212, 40, '#fff', 344);
+        text(ctx, 'Fridge is beeping!', 358, Math.max(4, cam.vy + 4) + 20, 21);
+      }
+      const say = (s, w) => {
+        bubble(f.x - w / 2, f.y - 210, w, 44, C.ink, f.x);
+        text(ctx, s, f.x, f.y - 188, 24, '#fff');
+      };
+      if (t < 0.75) say('Got my keys!', 180);
+      if (t > 6.6) say('I JUST had them!', 226);
+      ctx.restore();
+      if (t > CAB_AT && t < 6.6) {
+        const x = Math.min(0, -1280 + (t - CAB_AT) * 5200);
+        ctx.fillStyle = C.marigold;
+        ctx.fillRect(x, 500, W, 130);
+        text(ctx, 'Your cab is here!', x + 640, 566, 70);
+      } else {
+        const line =
+          t < 2.4
+            ? 'You have your keys.'
+            : t < 4
+              ? 'You need your hands for a second.'
+              : t < CAB_AT
+                ? 'You still have your keys. Right?'
+                : 'Where are your keys?';
+        ctx.font = `800 40px ${Art.FONT}`;
+        const w = ctx.measureText(line).width + 60;
+        rr(ctx, 640 - w / 2, 600, w, 68, 18, C.ink);
+        text(ctx, line, 640, 634, 40, '#fff');
+      }
+    } else {
+      const u = t - TAPE_AT,
+        frozen = u > 2.5,
+        f = introFrame(Math.min(3.6, 1.7 + u * 0.76)),
+        cam = aim(340, 210, 1 + Math.min(1, u / 2) * 0.9);
+      drawFootage(f, cam, false, 'Monday', frozen);
+      if (frozen)
+        drawCaught(
+          cam,
+          SPOTS.fridge.put,
+          'keys',
+          Math.min(1, (u - 2.5) * 6),
+          'Oops. You put your keys in the fridge.',
+          u < 4 ? 'You didn’t forget. You never noticed.' : 'Now it’s your turn. Don’t lose everything.',
+        );
+    }
+    if (t < TAPE_AT + 2.5)
+      text(ctx, 'Click to skip', 1250, 700, 18, t < TAPE_AT ? C.ink : '#eafff0', { align: 'right', w: 600 });
+    buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => modeT > 0.4 && endIntro() });
   }
   function drawResult() {
     world({ bowlOn: day.plan.can.bowl, player: null });
@@ -1234,75 +1424,121 @@
       { size: 26 },
     );
   }
+  // A square card, drawn on the report and saved as a picture.
+  function typeCard(c, x, y) {
+    const [name, why] = Logic.losingType(history);
+    c.save();
+    c.translate(x, y);
+    rr(c, 0, 0, 540, 540, 28, C.pink);
+    c.save();
+    rr(c, 14, 14, 512, 512, 18);
+    c.clip();
+    c.fillStyle = '#f5487f';
+    c.fillRect(0, 0, 540, 540);
+    c.fillStyle = C.marigold;
+    c.beginPath();
+    c.arc(270, 262, 150, 0, 7);
+    c.fill();
+    for (let i = 0; i < 18; i++) {
+      c.save();
+      c.translate(270, 262);
+      c.rotate((i / 18) * 6.283);
+      rr(c, 162, -5, 24, 10, 5, 'rgba(255,255,255,.55)');
+      c.restore();
+    }
+    const me = newPlayer(0, 0);
+    me.specs = true;
+    me.mood = 'happy';
+    c.save();
+    c.translate(270, 385);
+    c.scale(1.55, 1.55);
+    Art.person(c, me, { t: 1 });
+    c.restore();
+    [
+      ['keys', 92, 150],
+      ['wallet', 448, 142],
+      ['id', 100, 318],
+      ['buds', 440, 316],
+    ].forEach(([k, a, b], i) => item(c, k, a, b, 2, (i % 2 ? 1 : -1) * 0.25));
+    c.fillStyle = C.paper;
+    c.fillRect(0, 392, 540, 150);
+    c.restore();
+    text(c, 'When I lose things, I am', 270, 50, 25, '#fff', { w: 600 });
+    text(c, name, 270, 426, 42, C.ink, { max: 480 });
+    wrap(c, why, 470, 21).forEach((l, i) => text(c, l, 270, 462 + i * 25, 21, '#54446a', { w: 600 }));
+    text(c, TITLE, 270, 82, 19, '#ffe27a');
+    c.restore();
+  }
+  function saveCard() {
+    const k = document.createElement('canvas');
+    k.width = k.height = 1080;
+    const c = k.getContext('2d');
+    c.scale(2, 2);
+    typeCard(c, 0, 0);
+    const a = document.createElement('a');
+    a.download = 'oops-i-lost-it-again.png';
+    a.href = k.toDataURL('image/png');
+    a.click();
+    Sound.play('click');
+  }
   function drawReport() {
     ctx.fillStyle = C.wall;
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#1ea195';
     for (let i = 0; i < 12; i++) if (i % 2) ctx.fillRect(i * 107, 0, 107, H);
-    text(ctx, 'You never forgot where you put them.', 640, 84, 50, '#fff');
-    text(ctx, 'You never noticed putting them down.', 640, 144, 50, '#ffe27a');
-    const list = history.slice(-5),
-      max = 5;
-    rr(ctx, 190, 196, 900, 74 + list.length * 58, 22, C.paper);
-    text(ctx, 'Things you caught yourself putting down, or put in the bowl', 640, 228, 23, '#54446a', { w: 600 });
+    typeCard(ctx, 56, 48);
+    text(ctx, 'You never forgot where you put them.', 636, 86, 32, '#fff', { align: 'left', max: 560 });
+    text(ctx, 'You never noticed putting them down.', 636, 126, 32, '#ffe27a', { align: 'left', max: 560 });
+    const list = history.slice(-4),
+      h = 66 + list.length * 58;
+    rr(ctx, 636, 164, 588, h, 22, C.paper);
+    text(ctx, 'How often you caught yourself', 930, 194, 22, '#54446a', { w: 600 });
     list.forEach((d, i) => {
-      const y = 256 + i * 58,
-        w = 520;
-      text(ctx, d.name, 220, y + 24, 25, C.ink, { align: 'left' });
-      const all = Logic.chances(d);
-      for (let j = 0; j < all; j++) {
-        const k = j < d.noticed;
-        rr(ctx, 380 + j * (w / max + 2), y + 4, w / max - 6, 40, 9, k ? C.marigold : '#e6dcea');
-      }
-      text(ctx, all ? `${d.noticed} of ${all}` : 'None', 1060, y + 24, 25, C.ink, { align: 'right' });
+      const y = 218 + i * 58,
+        all = Logic.chances(d);
+      text(ctx, d.name, 660, y + 24, 23, C.ink, { align: 'left' });
+      for (let j = 0; j < all; j++) rr(ctx, 800 + j * 62, y + 4, 56, 40, 9, j < d.noticed ? C.marigold : '#e6dcea');
+      text(ctx, all ? `${d.noticed} of ${all}` : 'None', 1202, y + 24, 22, C.ink, { align: 'right' });
     });
-    const y = 256 + list.length * 58 + 44,
+    const y = 164 + h + 34,
       sum = history.reduce((s, d) => s + d.score, 0);
     text(
       ctx,
       `${sum} points. Best ${best}. Cabs caught: ${history.filter((d) => d.caught).length} of ${history.length}.`,
-      640,
-      y + 6,
-      26,
+      636,
+      y,
+      24,
       '#fff',
-      { w: 600 },
+      { align: 'left', w: 600, max: 580 },
     );
-    text(ctx, 'What helps in real life: say it out loud, and give your keys one home.', 640, y + 44, 24, '#fff', {
+    text(ctx, 'In real life: say it out loud, and give your keys one home.', 636, y + 36, 22, '#fff', {
+      align: 'left',
       w: 600,
+      max: 580,
     });
-    const by = Math.min(630, y + 92);
-    const over = endless && !day.caught;
-    if (!over)
-      button(
-        250,
-        by,
-        250,
-        62,
+    const over = endless && !day.caught,
+      by = 622;
+    const row = [
+      [
         `Go on to ${Logic.DAYS[day.plan.n % 7]}`,
         () => {
           endless = true;
           openDay(day.plan.n + 1);
         },
-        { size: 24 },
-      );
-    button(780, by, 250, 62, 'New week', () => restart(false), {
-      size: 24,
-      fill: C.marigold,
-      shade: '#c98500',
-      ink: C.ink,
-    });
-    button(515, by, 250, 62, T < copied ? 'Copied!' : 'Copy my result', share, {
-      size: 24,
-      fill: '#2768d8',
-      shade: '#1b4a9e',
-    });
+        {},
+      ],
+      ['New week', () => restart(false), { fill: C.marigold, shade: '#c98500', ink: C.ink }],
+      ['Save my card', saveCard, { fill: '#2768d8', shade: '#1b4a9e' }],
+      [T < copied ? 'Copied!' : 'Copy result', share, { fill: '#2768d8', shade: '#1b4a9e' }],
+    ].slice(over ? 1 : 0);
+    row.forEach(([label, fn, o], i) => button(56 + i * 296, by, 280, 62, label, fn, { size: 24, ...o }));
   }
   function share() {
     const rows = history.map(
       (d) =>
         `${d.name.slice(0, 3)} ${d.plan.items.map((k) => (!d.got[k] ? '🟥' : (d.drops.find((q) => q.item === k) || { said: true }).said ? '🟩' : '🟨')).join('')} ${d.caught ? '🚕' : '❌'}`,
     );
-    const s = `${TITLE}${daily ? `, ${today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}\n${rows.join('\n')}\n${location.origin.startsWith('http') ? location.origin + location.pathname : ''}`;
+    const s = `I am ${Logic.losingType(history)[0]}. ${TITLE}${daily ? `, ${today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}\n${rows.join('\n')}\n${location.origin.startsWith('http') ? location.origin + location.pathname : ''}`;
     copied = T + 2;
     Sound.play('click');
     if (navigator.clipboard) navigator.clipboard.writeText(s).catch(() => {});
@@ -1318,17 +1554,24 @@
     says = says.filter((s) => s.left > 0);
     if (toast && (toast.left -= dt) <= 0) toast = null;
     if (mode === 'rush') updateRush(dt);
+    else if (mode === 'intro') updateIntro(dt);
     else if (mode === 'search') updateSearch(dt);
-    else if (mode === 'cab' && modeT > 2.7) {
+    else if (mode === 'cab' && modeT > 2.6 + day.total * 0.3) {
       setMode('search');
       player.mood = 'calm';
       if (!remaining().length) speak('Everything on me. Go go go!');
+    } else if (mode === 'cab') {
+      day.plan.items.forEach((k, i) => {
+        const t = 1.2 + i * 0.3;
+        if (!day.got[k] && modeT >= t && modeT - dt < t) Sound.play('empty');
+      });
     } else if (mode === 'out' && modeT > 2.3) startTape();
     else if (mode === 'tape') updateTape(dt);
   }
   function draw() {
     buttons = [];
     if (mode === 'title') drawTitle();
+    else if (mode === 'intro') drawIntro();
     else if (mode === 'card') drawCard();
     else if (mode === 'cab') drawCab();
     else if (mode === 'out') drawOut();
@@ -1396,7 +1639,7 @@
           1,
         )[0],
       );
-    if (mode === 'tape') buttons.push(buttons.shift());
+    if (mode === 'tape' || mode === 'intro') buttons.push(buttons.shift());
   }
   let last = 0;
   function frame(ms) {
@@ -1421,7 +1664,7 @@
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
   canvas.addEventListener('pointermove', (e) => {
-    mouse = at(e);
+    mouse = focus = at(e);
     canvas.style.cursor = buttons.some(
       (b) => b.w < W && mouse.x > b.x && mouse.x < b.x + b.w && mouse.y > b.y && mouse.y < b.y + b.h,
     )
@@ -1432,7 +1675,7 @@
     e.preventDefault();
     canvas.focus();
     Sound.start();
-    const m = (mouse = at(e));
+    const m = (mouse = focus = at(e));
     if (e.pointerType === 'touch')
       setTimeout(() => {
         mouse = { x: -99, y: -99 };
@@ -1508,6 +1751,7 @@
           s ? look(s) : patSelf();
         }
       } else if (mode === 'tape') nextClip();
+      else if (mode === 'intro') endIntro();
       else if (mode !== 'rush') {
         const b = buttons.find((q) => q.w > 60);
         if (b) b.fn();

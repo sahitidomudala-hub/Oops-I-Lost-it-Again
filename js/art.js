@@ -924,6 +924,17 @@
       c.lineTo(657 + Math.sin(a) * l, 26 - Math.cos(a) * l);
       c.stroke();
     }
+    // ceiling fan shadow turning on the floor
+    c.save();
+    c.translate(860, 380);
+    c.scale(1, 0.42);
+    c.rotate(st.t * 1.7);
+    for (let i = 0; i < 3; i++) {
+      c.rotate(2.0944);
+      rr(c, 14, -17, 150, 34, 15, 'rgba(110,50,30,.09)');
+    }
+    c.restore();
+    oval(c, 860, 380, 20, 9, 'rgba(110,50,30,.1)');
     const list = FURNITURE.map((f) => ({ y: f.y, d: () => f.d(c, st) }));
     for (const it of st.placed) {
       if (it.spot === 'head') continue;
@@ -936,6 +947,41 @@
         d: () => item(c, it.item, s.put[0] - stack * 24, s.put[1] - (1 - f) * 20, 1.05, 0.15 - stack * 0.2),
       });
     }
+    // trouble you can see: a buzzing phone, a smoking iron
+    const ringing = (spot) => st.alerts && st.alerts.some((a) => a.spot === spot);
+    if (ringing('sofa'))
+      list.push({
+        y: 503,
+        d: () => {
+          const j = Math.sin(st.t * 60) * 2;
+          rr(c, 622 + j, 440, 22, 36, 5, C.ink);
+          rr(c, 625 + j, 444, 16, 27, 2, '#7df0a0');
+          c.strokeStyle = C.coral;
+          c.lineWidth = 4;
+          for (const k of [-1, 1]) {
+            c.beginPath();
+            c.arc(633, 458, 26 + Math.sin(st.t * 12) * 3, k > 0 ? -0.6 : 2.54, k > 0 ? 0.6 : 3.74);
+            c.stroke();
+          }
+        },
+      });
+    if (ringing('iron'))
+      list.push({
+        y: 629,
+        d: () => {
+          for (let i = 0; i < 5; i++) {
+            const q = (st.t * 0.7 + i / 5) % 1;
+            oval(
+              c,
+              926 + Math.sin(q * 6 + i) * 9,
+              532 - q * 60,
+              7 + q * 13,
+              6 + q * 11,
+              `rgba(90,75,105,${0.55 * (1 - q)})`,
+            );
+          }
+        },
+      });
     if (st.player) list.push({ y: st.player.y, d: () => person(c, st.player, st) });
     if (st.ghost)
       list.push({

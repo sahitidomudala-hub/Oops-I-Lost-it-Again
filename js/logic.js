@@ -190,6 +190,39 @@
     return { head, facts };
   }
 
+  // The week's verdict. The second line is always counted from what the player did.
+  function losingType(days) {
+    const drops = days.flatMap((d) => d.drops);
+    const silent = drops.filter((d) => !d.said);
+    const sum = (f) => days.reduce((t, d) => t + f(d), 0);
+    const all = sum(chances),
+      noticed = sum((d) => d.noticed),
+      banked = sum((d) => d.banked || 0);
+    const passed = silent.reduce((t, d) => t + (d.passed || 0), 0);
+    const busy = drops.filter((d) => d.alerts > 0).length;
+    const at = (spot) => silent.find((d) => d.spot === spot);
+    const thing = (d) => ITEMS[d.item].name;
+    if (all >= 5 && noticed / all >= 0.7)
+      return [
+        'The Narrator',
+        `You caught yourself ${noticed} of ${all} times. The neighbours know where your keys are.`,
+      ];
+    if (banked >= 4) return ['The Bowl Believer', `${banked} things went straight in the bowl. No drama.`];
+    if (passed >= 4) return ['The Walk-Past Champion', `You walked right past your own lost things ${passed} times.`];
+    if (at('head')) return ['The Glasses Wearer', 'You looked for your glasses with your glasses on your head.'];
+    if (at('fridge'))
+      return ['The Fridge Filer', `You put your ${thing(at('fridge'))} in the fridge and said nothing.`];
+    if (at('sofa')) return ['The Sofa Feeder', `You fed your ${thing(at('sofa'))} to the sofa and said nothing.`];
+    if (busy >= 3)
+      return ['The Multitasker', `${busy} of ${drops.length} things vanished while something else was ringing.`];
+    if (silent.length)
+      return [
+        'The Silent Dropper',
+        `${silent.length} ${silent.length === 1 ? 'thing' : 'things'} put down without a word.`,
+      ];
+    return ['The Suspiciously Tidy One', 'Nothing slipped past you. Are you okay?'];
+  }
+
   const api = {
     ITEMS,
     CHORES,
@@ -204,6 +237,7 @@
     score,
     chances,
     insight,
+    losingType,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Logic = api;

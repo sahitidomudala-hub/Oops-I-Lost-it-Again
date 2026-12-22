@@ -57,3 +57,12 @@ test('the insight only says things that are true of the round', () => {
   const better = { ...base, name: 'Tuesday', noticed: 2, drops: [drop(true, 0), drop(true, 0), drop(false, 0)] };
   assert.match(L.insight(better, day).head, /Monday you caught yourself 0 of 3 times. Today, 2 of 3/);
 });
+
+test('the losing type is counted from the week', () => {
+  const week = (over, drops) => [{ noticed: 0, banked: 0, ...over, drops }];
+  const drop = (spot, extra) => ({ item: 'keys', spot, said: false, alerts: 0, passed: 0, ...extra });
+  assert.equal(L.losingType(week({}, [drop('fridge')]))[0], 'The Fridge Filer');
+  assert.match(L.losingType(week({}, [drop('sofa', { passed: 5 })]))[1], /5 times/);
+  assert.equal(L.losingType(week({ noticed: 5 }, Array(5).fill(drop('sofa', { said: true }))))[0], 'The Narrator');
+  assert.equal(L.losingType(week({}, []))[0], 'The Suspiciously Tidy One');
+});
