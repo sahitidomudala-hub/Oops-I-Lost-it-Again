@@ -104,7 +104,9 @@ export function checkAmma(raw, missing, question) {
   const leaked = placesIn(say).filter((p) => !right.includes(p));
   if (leaked.length)
     return { problem: `You named a place (${leaked.join(', ')}). Hint at what they were doing, with no places.` };
-  if (right.length && /\b(no|not|nope|wrong)\b/i.test(say))
+  // She may be answering about something else, so only check the thing she means.
+  const meant = missing.find((m) => m.item === out.item);
+  if (meant && right.includes(meant.spot) && /\b(no|not|nope|wrong)\b/i.test(say))
     return { problem: 'Their guess was right. Say yes and tell them to go and look.' };
   const known = missing.some((m) => m.item === out.item);
   return { say, item: known ? out.item : missing[0].item };
