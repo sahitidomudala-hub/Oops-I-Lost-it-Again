@@ -865,7 +865,7 @@
   function pop(s, fill, it) {
     // big words stay clear of what you are saying
     const bubble = toScreen(player.x, player.y - 205)[1];
-    pops = [{ s, fill, it, t: 0, y: bubble > 90 && bubble < 330 ? 535 : 200 }];
+    pops = [{ s, fill, it, t: 0, y: bubble < 330 ? 535 : 200 }];
     shake = 0.3;
   }
   function drawPops() {
@@ -1052,8 +1052,12 @@
     for (const s of says) {
       ctx.font = `800 22px ${Art.FONT}`;
       const w = ctx.measureText(s.s).width + 34,
-        x = clampX(px - w / 2, w),
-        y = Math.max(108, py - 205 * cam.z - 36);
+        over = py - 205 * cam.z - 36,
+        // at the back wall there is no space above your head, so speak to the side
+        beside = over < 100,
+        right = px + 66 + w < W - 20,
+        x = clampX(beside ? (right ? px + 66 : px - 66 - w) : px - w / 2, w),
+        y = beside ? Math.max(112, over + 70) : over;
       bubble(x, y, w, 42, C.ink, Math.max(x + 18, Math.min(x + w - 18, px)));
       text(ctx, s.s, x + w / 2, y + 21, 22, '#fff');
     }
