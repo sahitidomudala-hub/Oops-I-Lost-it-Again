@@ -25,9 +25,9 @@
   // Six rooms side by side. `mid` is where you end up when you jump to one.
   const ROOMS = [
     { id: 'hall', name: 'Hall', x: 0, w: 440, mid: [220, 330] },
-    { id: 'kitchen', name: 'Kitchen', x: 440, w: 620, mid: [720, 340] },
-    { id: 'living', name: 'Living room', x: 1060, w: 640, mid: [1380, 340] },
-    { id: 'bedroom', name: 'Bedroom', x: 1700, w: 580, mid: [1930, 340] },
+    { id: 'kitchen', name: 'Kitchen', x: 440, w: 620, mid: [690, 400] },
+    { id: 'living', name: 'Living room', x: 1060, w: 640, mid: [1380, 400] },
+    { id: 'bedroom', name: 'Bedroom', x: 1700, w: 580, mid: [1925, 400] },
     { id: 'washroom', name: 'Washroom', x: 2280, w: 320, mid: [2430, 340] },
     { id: 'balcony', name: 'Balcony', x: 2600, w: 360, mid: [2780, 340] },
   ];
@@ -56,6 +56,8 @@
     [1262, 430, 236, 78],
     [1781, 596, 150, 38],
     [1958, 420, 230, 152],
+    [112, 616, 180, 22],
+    [2866, 396, 78, 22],
     ...ROOMS.slice(1).map((q) => [q.x - 11, 610, 22, 110]),
   ];
 
@@ -550,6 +552,52 @@
       oval(c, 2427, 291, 50, 17, '#4b8cf5');
       oval(c, 2427, 290, 34, 10, '#8fd9ff');
     });
+    flat('runner', 0, 96, 330, 250, 330, (c) => {
+      rr(c, 104, 338, 234, 314, 12, '#8d2f4d');
+      rr(c, 114, 348, 214, 294, 8, '#ffb81c');
+      rr(c, 121, 355, 200, 280, 6, '#22756e');
+      for (let i = 0; i < 4; i++) {
+        const y = 392 + i * 68;
+        poly(
+          c,
+          [
+            [221, y - 28],
+            [272, y],
+            [221, y + 28],
+            [170, y],
+          ],
+          '#ffcf5a',
+        );
+        poly(
+          c,
+          [
+            [221, y - 17],
+            [252, y],
+            [221, y + 17],
+            [190, y],
+          ],
+          '#d92c5f',
+        );
+        for (const x of [142, 300]) oval(c, x, y, 7, 7, '#fff3dc');
+      }
+    });
+    flat('kitchen mat', 0, 680, 380, 304, 190, (c) => {
+      oval(c, 832, 478, 148, 88, '#e8752c');
+      oval(c, 832, 478, 136, 79, '#fff3dc');
+      oval(c, 832, 478, 122, 69, '#ffb84d');
+    });
+    flat('bed rug', 0, 1908, 440, 332, 210, (c) => {
+      rr(c, 1916, 450, 316, 190, 24, '#5d3591');
+      rr(c, 1928, 462, 292, 166, 18, '#a77bdc');
+      for (let i = 0; i < 9; i++) oval(c, 1950 + i * 31, 612, 6, 6, '#fff3dc');
+    });
+    flat('chatai', 0, 2648, 400, 280, 190, (c) => {
+      rr(c, 2656, 408, 264, 172, 6, '#3f8f4f');
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 5; j++) if ((i + j) % 2) rr(c, 2662 + i * 32, 414 + j * 32, 31, 31, 1, '#ffcf5a');
+      rr(c, 2656, 408, 264, 9, 3, '#d92c5f');
+      rr(c, 2656, 571, 264, 9, 3, '#d92c5f');
+    });
     for (const f of FITTINGS) flat(...f);
     // the walls between rooms, cut open so you can see in
     for (const q of ROOMS.slice(1)) {
@@ -567,6 +615,20 @@
     }
   }
 
+  function lamp(c, x, y, col, k = 1) {
+    rr(c, x - 1.5, -4, 3, y, 0, C.ink);
+    poly(
+      c,
+      [
+        [x - 13 * k, y - 6],
+        [x + 13 * k, y - 6],
+        [x + 30 * k, y + 22 * k],
+        [x - 30 * k, y + 22 * k],
+      ],
+      col,
+    );
+    oval(c, x, y + 23 * k, 11 * k, 6, '#fff6c8');
+  }
   // Doors, windows and frames: name, how far along the flat, box, painter.
   const FITTINGS = [
     [
@@ -724,6 +786,107 @@
         rr(c, 384, 78, 16, 92, 8, '#7b4bb3');
         rr(c, 402, 80, 20, 56, 6, '#22915a');
         rr(c, 405, 100, 14, 18, 3, '#7fe0a8');
+      },
+    ],
+    ['hall lamp', 0, 176, -4, 76, 76, (c) => lamp(c, 214, 38, '#ef2d6d')],
+    [
+      'kitchen rail',
+      0,
+      838,
+      34,
+      112,
+      92,
+      (c) => {
+        rr(c, 842, 76, 104, 9, 3, C.wood);
+        [
+          ['#ef2d6d', 26],
+          ['#ffcf3d', 32],
+          ['#7ac28a', 24],
+          ['#fff', 30],
+          ['#e8752c', 26],
+        ].forEach(([col, h], i) => {
+          rr(c, 848 + i * 19, 76 - h, 15, h, 3, col);
+          rr(c, 847 + i * 19, 74 - h, 17, 6, 2, C.woodDark);
+        });
+        for (const [x, h] of [
+          [858, 26],
+          [884, 32],
+          [912, 24],
+        ]) {
+          rr(c, x, 84, 4, h, 1, '#7e8da3');
+          oval(c, x + 2, 86 + h, 8, 8, '#c3cddd');
+        }
+      },
+    ],
+    [
+      'living art',
+      0,
+      1214,
+      52,
+      66,
+      92,
+      (c) => {
+        rr(c, 1218, 56, 58, 82, 3, C.marigold);
+        rr(c, 1224, 62, 46, 70, 2, '#fff3dc');
+        oval(c, 1247, 88, 14, 14, C.coral);
+        poly(
+          c,
+          [
+            [1226, 130],
+            [1240, 104],
+            [1254, 130],
+          ],
+          '#22915a',
+        );
+        poly(
+          c,
+          [
+            [1242, 130],
+            [1256, 112],
+            [1268, 130],
+          ],
+          '#2fb0a5',
+        );
+      },
+    ],
+    ['bedroom lamp', 0, 1888, -4, 60, 70, (c) => lamp(c, 1918, 34, '#ffcf3d', 0.8)],
+    [
+      'fairy lights',
+      0,
+      1712,
+      4,
+      560,
+      40,
+      (c) => {
+        c.strokeStyle = '#7d2f52';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(1714, 10);
+        for (let i = 0; i < 7; i++) c.quadraticCurveTo(1754 + i * 80, 36, 1794 + i * 80, 10);
+        c.stroke();
+        for (let i = 0; i < 28; i++)
+          oval(
+            c,
+            1722 + i * 20,
+            11 + Math.sin((((i * 20 + 8) % 80) / 80) * Math.PI) * 13,
+            4,
+            5,
+            ['#fff6c8', '#ffcf3d', '#8fd9ff', '#ff9dbc'][i % 4],
+          );
+      },
+    ],
+    [
+      'bath shelf',
+      0,
+      2498,
+      158,
+      40,
+      30,
+      (c) => {
+        rr(c, 2500, 180, 34, 5, 2, '#8b9ab3');
+        rr(c, 2503, 164, 8, 16, 2, '#7b4bb3');
+        rr(c, 2513, 168, 8, 12, 2, '#ffcf3d');
+        rr(c, 2523, 162, 8, 18, 2, '#22915a');
       },
     ],
     [
@@ -1330,130 +1493,253 @@
   ];
 
   // ---- you ----
+  // About 145 units tall, feet at zero. Amma is the same drawing in a saree.
+  const TALL = 1.36;
   function person(c, p, st) {
-    const { x, y } = p,
-      step = p.moving ? Math.sin(p.walk * 13) : 0,
-      bob = p.moving ? Math.abs(Math.cos(p.walk * 13)) * 5 : Math.sin(st.t * 3) * 1.2;
-    const side = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0,
-      back = p.dir === 'up';
+    const t = st.t,
+      run = p.moving ? 0.6 + (p.pace || 0) * 0.6 : 0,
+      phase = p.walk * 12,
+      step = Math.sin(phase) * run,
+      bob = p.moving ? Math.abs(Math.cos(phase)) * 5 * run : Math.sin(t * 2.6) * 1,
+      side = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0,
+      back = p.dir === 'up',
+      skin = p.amma ? '#b9744a' : '#c98255',
+      dim = p.amma ? '#a5653d' : '#b06d43',
+      hair = p.amma ? '#6f6779' : '#2c1b33',
+      shine = p.amma ? '#8d8598' : '#4d3358',
+      cloth = p.amma ? '#8d3fae' : C.marigold,
+      shade = p.amma ? '#6f2c8d' : '#e8960c',
+      trim = p.amma ? '#ffcf5a' : '#fff';
     c.save();
-    c.translate(x, y);
+    c.translate(p.x, p.y);
     c.rotate(p.lean || 0);
-    c.scale(1.22, 1.22);
+    c.scale(TALL, TALL);
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
     shadow(c, 0, 2, 26, 8);
-    const hair = p.amma ? '#6f6779' : '#30203a',
-      cloth = p.amma ? ['#8d3fae', '#6f2c8d', '#ffcf5a'] : [C.marigold, '#ea9a00', '#fff'];
-    // legs in checked pyjamas
-    for (const s of [-1, 1]) {
-      const l = side ? step * s * 11 : 0,
-        lift = side ? 0 : Math.max(0, step * s) * 8;
-      rr(c, s * 8 - 7 + l, -30 - lift, 14, 26, 5, s < 0 ? '#3d63c9' : '#4b76e0');
-      rr(c, s * 8 - 8 + l + side * 3, -8 - lift, 17, 9, 5, '#fff');
+    // legs
+    for (const s of side < 0 ? [1, -1] : [-1, 1]) {
+      const swing = step * s,
+        fx = side ? swing * 19 : s * 8,
+        lift = Math.max(0, side ? Math.cos(phase) * s * run : swing) * 11,
+        fy = -5 - lift;
+      c.beginPath();
+      c.moveTo(s * (side ? 3 : 8), -40);
+      c.quadraticCurveTo(side ? fx * 0.35 + side * 4 : s * 9, -22 - lift * 0.5, fx, fy);
+      c.strokeStyle = s < 0 ? '#23716b' : '#2b8a82';
+      c.lineWidth = 12;
+      c.stroke();
+      rr(c, fx - 8 + side * 4, fy - 1, 16 + (side ? 3 : 0), 8, 4, '#ef2d6d');
+      rr(c, fx - 8 + side * 4, fy + 4, 16 + (side ? 3 : 0), 3, 1.5, '#fff');
     }
     c.translate(0, -bob);
-    // body, or a saree for Amma
+    const hold = p.carry.length,
+      sway = p.moving ? -side * 5 * run + Math.sin(phase) * 2 : Math.sin(t * 2) * 0.8;
+    const arm = (s) => {
+      const sx = s * (side ? 9 : 18);
+      let hx = s * 25 + (side ? -step * s * 20 : 0),
+        hy = -44 - Math.abs(step) * 6 * (side ? 1 : 0.6);
+      if (p.busy) ((hx = s * 17), (hy = -84 + Math.sin(t * 20 + s) * 5));
+      else if (hold) ((hx = s * 11 + side * 9), (hy = -52));
+      else if (p.mood === 'panic' && !p.moving) ((hx = s * 26), (hy = -104 + Math.sin(t * 13 + s) * 3));
+      const ex = p.busy || (p.mood === 'panic' && !p.moving && !hold) ? s * 36 : (sx + hx) / 2 + s * 7,
+        ey = p.busy ? -66 : (-74 + hy) / 2;
+      c.beginPath();
+      c.moveTo(sx, -73);
+      c.quadraticCurveTo(ex, ey, hx, hy);
+      c.strokeStyle = s < 0 ? dim : skin;
+      c.lineWidth = 8.5;
+      c.stroke();
+      oval(c, hx, hy, 6, 6, s < 0 ? dim : skin);
+      c.beginPath();
+      c.moveTo(sx, -73);
+      c.lineTo(sx + (ex - sx) * 0.45, -73 + (ey + 73) * 0.5);
+      c.strokeStyle = s < 0 ? shade : cloth;
+      c.lineWidth = 12;
+      c.stroke();
+      if (p.amma) rr(c, hx - 5, hy - 8, 10, 3, 1, '#ffcf3d');
+    };
+    const things = () => {
+      p.carry.forEach((k, i) =>
+        item(c, k, (i - (hold - 1) / 2) * 23 + side * 11, -56 - (i % 2) * 6, 0.86, (i - 1) * 0.12),
+      );
+    };
+    if (back) things();
+    if (side) arm(-side);
+    else (arm(-1), arm(1));
+    // kurta, or a saree to the ankles
+    const hem = p.amma ? -5 : -29,
+      wide = p.amma ? 25 : 23;
+    const top = () => {
+      c.beginPath();
+      c.moveTo(-15, -80);
+      c.quadraticCurveTo(-20, -78, -19, -66);
+      c.quadraticCurveTo(-16, -52, -wide + sway * 0.4, hem);
+      c.quadraticCurveTo(sway, hem + 5, wide + sway * 0.4, hem);
+      c.quadraticCurveTo(16, -52, 19, -66);
+      c.quadraticCurveTo(20, -78, 15, -80);
+      c.closePath();
+    };
+    rr(c, -6, -88, 12, 14, 4, dim);
+    top();
+    c.fillStyle = cloth;
+    c.fill();
+    c.save();
+    top();
+    c.clip();
+    c.fillStyle = shade;
+    c.beginPath();
+    c.moveTo(side < 0 ? -30 : 30, -84);
+    c.quadraticCurveTo(side < 0 ? -6 : 8, -50, side < 0 ? -12 : 13, hem + 8);
+    c.lineTo(side < 0 ? -34 : 34, hem + 8);
+    c.fill();
     if (p.amma) {
       poly(
         c,
         [
-          [-19, -40],
-          [19, -40],
-          [25, -2],
-          [-25, -2],
-        ],
-        cloth[0],
-      );
-      rr(c, -25, -9, 50, 6, 2, cloth[2]);
-    }
-    rr(c, -21, -66, 42, 42, 14, cloth[0]);
-    c.save();
-    rr(c, -21, -66, 42, 42, 14);
-    c.clip();
-    c.fillStyle = cloth[1];
-    c.fillRect(side < 0 ? -21 : 11, -66, 10, 42);
-    c.fillStyle = cloth[2];
-    if (p.amma)
-      poly(
-        c,
-        [
-          [-22, -66],
-          [-8, -68],
-          [22, -34],
-          [22, -20],
+          [-22, -82],
+          [-4, -84],
+          [26, -44],
+          [26, -22],
         ],
         C.pink,
       );
-    else c.fillRect(-21, -44, 42, 6);
+      for (let i = 0; i < 5; i++) oval(c, -9 + i * 7, -72 + i * 9, 1.8, 1.8, '#ffcf5a');
+      for (let i = -2; i < 3; i++) rr(c, i * 7 - 0.7 + sway * 0.3, -30, 1.4, 26, 0, 'rgba(70,20,90,.35)');
+    } else
+      for (let r = 0; r < 3; r++)
+        for (let q = -2; q < 3; q++) oval(c, q * 9 + (r % 2) * 4, -66 + r * 11, 1.7, 1.7, 'rgba(255,255,255,.85)');
+    c.fillStyle = trim;
+    c.fillRect(-34, hem - 5, 70, 4);
     c.restore();
-    const hold = p.carry.length;
-    const arm = (s) => {
-      c.strokeStyle = '#b9744a';
-      c.lineWidth = 10;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(s * 19, -56);
-      if (p.busy) c.quadraticCurveTo(s * 32, -56, s * 22, -74 + Math.sin(st.t * 22 + s) * 4);
-      else if (hold) c.quadraticCurveTo(s * 30, -40, s * 12, -36);
-      else c.quadraticCurveTo(s * 28, -44, s * 23 + step * s * 6, -30);
-      c.stroke();
-    };
-    const things = () =>
-      p.carry.forEach((k, i) =>
-        item(c, k, (i - (hold - 1) / 2) * 24 + side * 8, -40 - (i % 2) * 5, 0.9, (i - 1) * 0.12),
+    if (!back && !p.amma)
+      poly(
+        c,
+        [
+          [-6, -81],
+          [6, -81],
+          [side * 2, -70],
+        ],
+        skin,
       );
+    if (side) arm(side);
+    if (!back && !side && (hold || p.busy)) (arm(-1), arm(1));
+    // head, tilted a little into the walk
+    c.save();
+    c.translate(side * 3, -104);
+    c.rotate((p.moving ? side * 0.05 + Math.sin(phase) * 0.03 : Math.sin(t * 1.3) * 0.02) - (p.lean || 0) * 0.6);
+    const flop = -sway * 0.6;
+    // bun and loose strands
+    c.strokeStyle = hair;
+    c.lineWidth = 3;
+    c.beginPath();
+    for (const q of [-7, 1, 8])
+      (c.moveTo(q * 0.5 - side * 5, -32), c.quadraticCurveTo(q - side * 5, -44, q * 1.5 + flop - side * 6, -46));
+    c.stroke();
+    oval(c, -side * 5 + flop * 0.3, -32, 12, 11, hair);
+    oval(c, -side * 5 - 3 + flop * 0.3, -36, 4, 2.6, shine, -0.5);
     if (back) {
-      things();
-    }
-    arm(-1);
-    arm(1);
-    // head
-    c.translate(side * 3, 0);
-    oval(c, 0, -88, 26, 25, '#c98255');
-    if (back) {
-      oval(c, 0, -92, 28, 26, hair);
-      oval(c, 0, -120, 11, 10, hair);
+      oval(c, 0, -2, 25, 26, hair);
+      c.strokeStyle = shine;
+      c.lineWidth = 2;
+      c.beginPath();
+      for (const q of [-12, -4, 6, 14]) (c.moveTo(q * 0.3, -26), c.quadraticCurveTo(q * 1.3, -10, q, 14));
+      c.stroke();
+      for (const s of [-1, 1]) oval(c, s * 24, 2, 4.5, 6, dim);
+      rr(c, -8, -29, 16, 5, 2, C.pink);
     } else {
-      c.save();
+      oval(c, -side * 4, -3, 25.5, 25, hair);
+      for (const s of side ? [-side] : [-1, 1]) {
+        oval(c, s * (side ? 9 : 23.5), 3, 5, 6.5, dim);
+        oval(c, s * (side ? 9 : 24), 11, 2.4, 2.4, '#ffe27a');
+      }
       c.beginPath();
-      c.ellipse(0, -88, 26.5, 25.5, 0, 0, 7);
-      c.clip();
-      oval(c, side * -7, -108, 32, 19, hair);
-      if (side) oval(c, -side * 27, -92, 14, 26, hair);
-      c.restore();
-      oval(c, side * -4, -118, 11, 10, hair);
-      rr(c, side * -4 - 8, -112, 16, 5, 2, C.pink);
-      if (p.amma) oval(c, side * 8, -95, 2.8, 2.8, '#d2201f');
-      const blink = st.t % 3.4 < 0.12,
-        ex = side * 8;
+      c.moveTo(-22 + side * 3, -6);
+      c.bezierCurveTo(-23 + side * 3, 14, -11 + side * 3, 23, side * 4, 23);
+      c.bezierCurveTo(11 + side * 3, 23, 23 + side * 3, 14, 22 + side * 3, -6);
+      c.bezierCurveTo(18, -24, -18, -24, -22 + side * 3, -6);
+      c.fillStyle = skin;
+      c.fill();
+      // fringe
+      c.beginPath();
+      c.moveTo(-24 + side * 1, 2);
+      c.bezierCurveTo(-28, -30, 28, -30, 24 + side * 1, 2);
+      c.quadraticCurveTo(19 + side * 3, -11, 5 - side * 9, -15);
+      c.quadraticCurveTo(-13, -12, -24 + side * 1, 2);
+      c.fillStyle = hair;
+      c.fill();
+      c.strokeStyle = shine;
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(-15, -14);
+      c.quadraticCurveTo(-7, -22, 6, -21);
+      c.stroke();
+      rr(c, -side * 5 - 8, -26, 16, 5, 2, C.pink);
+      if (p.amma) oval(c, side * 7, -8, 2.6, 2.6, '#d2201f');
+      // face
+      const blink = t % 3.7 < 0.13,
+        ex = side * 7,
+        panic = p.mood === 'panic',
+        glee = p.mood === 'happy',
+        glance = panic && !side ? Math.sin(t * 5) * 1.8 : side * 1.2;
       for (const s of [-1, 1]) {
-        if (side && s === -side) continue;
-        blink ? rr(c, ex + s * 9 - 4, -86, 8, 2.5, 1, C.ink) : oval(c, ex + s * 9, -85, 3.6, 4.8, C.ink);
+        const x = ex + s * (side ? 7.5 : 9.5),
+          thin = side && s === side ? 0.78 : 1;
+        c.strokeStyle = C.ink;
+        if (blink || (glee && t % 2.6 < 1.3)) {
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.arc(x, blink ? 1 : 4, 4.6 * thin, blink ? 0.3 : 3.5, blink ? 2.84 : 5.92);
+          c.stroke();
+        } else {
+          oval(c, x, 2, (panic ? 6.6 : 5.6) * thin, panic ? 7.6 : 6.6, '#fff');
+          oval(c, x + glance, 2.6, (panic ? 3.1 : 3.9) * thin, panic ? 3.6 : 5, '#2b1a3d');
+          oval(c, x + glance - 1.3, 0.6, 1.4, 1.7, '#fff');
+          c.lineWidth = 2.2;
+          c.beginPath();
+          c.ellipse(x, 2, (panic ? 6.8 : 5.9) * thin, panic ? 7.8 : 6.8, 0, 3.5, 5.95);
+          c.stroke();
+        }
+        c.strokeStyle = hair;
+        c.lineWidth = 2.6;
+        c.beginPath();
+        const up = panic ? -12 : -8.5;
+        c.moveTo(x - 4.5, up + (panic ? (s < 0 ? 2.5 : -1.5) : s < 0 ? 0.6 : -0.6));
+        c.quadraticCurveTo(x, up - 2.4, x + 4.5, up + (panic ? (s < 0 ? -1.5 : 2.5) : s < 0 ? -0.6 : 0.6));
+        c.stroke();
+        oval(c, ex + s * 14, 10, 4.2, 2.6, 'rgba(240,100,100,.45)');
       }
-      if (side) blink ? 0 : oval(c, side * 4, -85, 3.4, 4.6, C.ink);
-      oval(c, ex - 15, -77, 5, 3, '#ef8f7a88');
-      oval(c, ex + 15, -77, 5, 3, '#ef8f7a88');
+      oval(c, ex + side * 2, 8, 2, 1.5, dim);
       c.strokeStyle = C.ink;
-      c.lineWidth = 2.6;
+      c.lineWidth = 2.3;
       c.beginPath();
-      if (p.mood === 'panic') {
-        oval(c, ex, -72, 5, 6, C.ink);
-      } else if (p.mood === 'happy') {
-        c.arc(ex, -77, 7, 0.2, Math.PI - 0.2);
-        c.stroke();
+      if (panic) {
+        c.ellipse(ex, 15.5, 5.4, 4 + Math.sin(t * 16) * 0.8, 0, 0, 7);
+        c.fillStyle = '#7d1f3c';
+        c.fill();
+        oval(c, ex, 17.6, 3, 1.6, '#ff7a8f');
+      } else if (glee) {
+        c.moveTo(ex - 7, 12);
+        c.quadraticCurveTo(ex, 13.5, ex + 7, 12);
+        c.quadraticCurveTo(ex, 23, ex - 7, 12);
+        c.fillStyle = '#7d1f3c';
+        c.fill();
+        rr(c, ex - 4.6, 12.7, 9.2, 2.4, 1, '#fff');
       } else {
-        c.moveTo(ex - 4, -73);
-        c.lineTo(ex + 4, -73);
+        c.arc(ex, 11, 4.6, 0.45, 2.7);
         c.stroke();
       }
-      if (p.mood === 'panic')
-        for (let i = 0; i < 2; i++) {
-          const q = (st.t * 1.4 + i * 0.5) % 1;
-          oval(c, (i ? 1 : -1) * (30 + q * 9), -104 + q * 14, 3.4 * (1 - q) + 1, 5 * (1 - q) + 1, '#57c3f2');
+      if (panic)
+        for (let i = 0; i < 3; i++) {
+          const q = (t * 1.3 + i * 0.33) % 1,
+            s = i % 2 ? 1 : -1;
+          oval(c, s * (27 + q * 11), -16 + q * 16, 3 * (1 - q) + 1, 5 * (1 - q) + 1, '#57c3f2', s * 0.4);
         }
     }
-    if (p.specs) item(c, 'specs', side * 6, back ? -112 : -106, 1.15, back ? Math.PI : -0.06);
-    c.translate(-side * 3, 0);
+    if (p.specs) item(c, 'specs', side * 4, back ? -16 : -17, 1.02, back ? Math.PI : -0.05);
+    c.restore();
     if (!back) things();
+    if (hold && !back) for (const s of [-1, 1]) oval(c, s * (10 + hold * 4) + side * 9, -50, 5, 5, skin);
     c.restore();
   }
 
@@ -1474,6 +1760,153 @@
     [990, 366, 248, 212],
     [42, 490, 130, 170],
   ];
+  // Things that only make it a home: base line, box, painter.
+  const EXTRAS = [
+    [
+      'cylinder',
+      244,
+      [1012, 150, 50, 100],
+      (c) => {
+        shadow(c, 1036, 244, 24, 6);
+        rr(c, 1018, 178, 36, 66, 10, '#d2303a');
+        rr(c, 1018, 212, 36, 6, 0, '#a81f2c');
+        rr(c, 1028, 162, 16, 18, 4, '#8b9ab3');
+        rr(c, 1024, 158, 24, 6, 3, '#5b4a6b');
+      },
+    ],
+    [
+      'dresser',
+      240,
+      [2116, 128, 146, 118],
+      (c) => {
+        shadow(c, 2190, 240, 70, 8);
+        rr(c, 2122, 168, 134, 72, 5, '#b8683a');
+        rr(c, 2118, 160, 142, 12, 4, '#e09a63');
+        for (const x of [2128, 2192])
+          for (const y of [178, 208]) (rr(c, x, y, 58, 25, 3, '#8e4a28'), oval(c, x + 29, y + 12, 4, 4, C.marigold));
+        oval(c, 2146, 146, 13, 13, '#8fd9ff');
+        rr(c, 2143, 156, 6, 6, 1, '#5b4a6b');
+        rr(c, 2176, 142, 10, 19, 3, C.pink);
+        rr(c, 2190, 148, 9, 13, 3, '#fff');
+        rr(c, 2222, 136, 26, 26, 5, '#ffcf3d');
+        rr(c, 2232, 156, 6, 6, 1, C.woodDark);
+      },
+    ],
+    [
+      'palm',
+      246,
+      [1662, 118, 40, 134],
+      (c) => {
+        for (const [a, b] of [
+          [-0.7, 34],
+          [0.1, 40],
+          [0.7, 32],
+        ])
+          oval(c, 1679 + Math.sin(a) * 16, 176 - Math.cos(a) * b * 0.7, 8, b * 0.66, '#3fae52', a * 0.7);
+        poly(
+          c,
+          [
+            [1664, 208],
+            [1694, 208],
+            [1689, 246],
+            [1669, 246],
+          ],
+          '#ffb81c',
+        );
+      },
+    ],
+    [
+      'bicycle',
+      640,
+      [96, 508, 214, 138],
+      (c) => {
+        shadow(c, 202, 636, 96, 9);
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        for (const x of [142, 262]) {
+          c.strokeStyle = '#3b2c49';
+          c.lineWidth = 7;
+          c.beginPath();
+          c.arc(x, 598, 35, 0, 7);
+          c.stroke();
+          c.strokeStyle = '#c3cddd';
+          c.lineWidth = 1.6;
+          c.beginPath();
+          for (let i = 0; i < 6; i++)
+            (c.moveTo(x, 598), c.lineTo(x + Math.cos(i * 1.047) * 31, 598 + Math.sin(i * 1.047) * 31));
+          c.stroke();
+        }
+        c.strokeStyle = C.coral;
+        c.lineWidth = 8;
+        c.beginPath();
+        c.moveTo(142, 598);
+        c.lineTo(176, 548);
+        c.lineTo(242, 548);
+        c.lineTo(200, 600);
+        c.lineTo(142, 598);
+        c.moveTo(200, 600);
+        c.lineTo(170, 536);
+        c.moveTo(262, 598);
+        c.lineTo(238, 528);
+        c.stroke();
+        rr(c, 150, 526, 42, 11, 6, '#3b2c49');
+        c.strokeStyle = '#3b2c49';
+        c.lineWidth = 6;
+        c.beginPath();
+        c.moveTo(238, 528);
+        c.lineTo(222, 520);
+        c.moveTo(238, 528);
+        c.lineTo(252, 516);
+        c.stroke();
+        rr(c, 252, 528, 40, 28, 5, '#d98a55');
+        oval(c, 200, 600, 9, 9, '#ffcf3d');
+      },
+    ],
+    [
+      'chair',
+      420,
+      [2856, 270, 96, 158],
+      (c) => {
+        shadow(c, 2904, 418, 40, 8);
+        oval(c, 2904, 338, 42, 58, '#d98a3a');
+        oval(c, 2904, 344, 33, 47, '#8e4a28');
+        oval(c, 2904, 372, 32, 22, '#2fb0a5');
+        oval(c, 2904, 366, 26, 12, '#7fe0d4');
+        rr(c, 2900, 394, 8, 20, 2, '#5b4a6b');
+        rr(c, 2880, 410, 48, 8, 4, '#5b4a6b');
+      },
+    ],
+    [
+      'pots',
+      250,
+      [2832, 176, 122, 80],
+      (c) => {
+        for (const [x, col, leaf] of [
+          [2856, '#2fb0a5', '#ff7fa8'],
+          [2896, '#ef2d6d', '#ffcf3d'],
+          [2934, '#ffb81c', '#fff'],
+        ]) {
+          poly(
+            c,
+            [
+              [x - 15, 218],
+              [x + 15, 218],
+              [x + 11, 248],
+              [x - 11, 248],
+            ],
+            col,
+          );
+          for (const [a, b] of [
+            [-9, 206],
+            [8, 204],
+            [0, 194],
+          ])
+            (oval(c, x + a, b + 6, 9, 7, '#3fae52'), oval(c, x + a, b, 6, 6, leaf));
+        }
+      },
+    ],
+  ];
+
   // How far each piece moves from where it was painted, [across, down].
   const PLACE = [90, 90, 190, 212, 234, 600, 190, 740, 1560, 560, 740, 975, 960, [2320, -412]].map((q) =>
     Array.isArray(q) ? q : [q, 0],
@@ -1741,19 +2174,19 @@
   let work;
   function you(c, p, st) {
     const k = 2,
-      w = 200,
-      h = 250;
+      w = 260,
+      h = 300;
     if (!work) work = [0, 1, 2].map(() => canvasOf(w * k, h * k));
-    shadow(c, p.x, p.y + 2, 34, 11);
+    shadow(c, p.x, p.y + 2, 38, 12);
     const a = work[0].getContext('2d');
     a.setTransform(1, 0, 0, 1, 0, 0);
     a.clearRect(0, 0, w * k, h * k);
     a.scale(k, k);
     baking = [];
-    person(a, { ...p, x: 100, y: 222 }, st);
+    person(a, { ...p, x: 130, y: 270 }, st);
     baking = null;
-    finish(work[0], w, h, k, INK, 0.22, work[1], work[2]);
-    c.drawImage(work[1], p.x - 100, p.y - 222, w, h);
+    finish(work[0], w, h, k, INK, 0.16, work[1], work[2]);
+    c.drawImage(work[1], p.x - 130, p.y - 270, w, h);
   }
 
   let cached;
@@ -1813,6 +2246,9 @@
       if (seen(FRAMES[i][0] + PLACE[i][0], FRAMES[i][2]))
         list.push({ y: f.y + PLACE[i][1], d: () => shifted(c, i, () => furniture(c, i, st)) });
     });
+    for (const [name, y, frame, paint] of EXTRAS)
+      if (seen(frame[0], frame[2]))
+        list.push({ y, d: () => stamp(c, bake('extra ' + name, ...frame, paint, INK, 0.25)) });
     // front halves of the walls between rooms
     for (const q of ROOMS.slice(1))
       list.push({
