@@ -130,6 +130,7 @@
       tapeT: 0,
     };
     player = newPlayer(2225, 600);
+    player.bag = day.plan.items.includes('id');
     puffs = [];
     camTo(player, NEAR, true);
     path = [];
@@ -333,11 +334,12 @@
   }
 
   function putDown(spot, chore) {
-    let i = player.carry.indexOf('specs');
-    const onHead = i >= 0 && (day.plan.n === 3 || day.rand() < 0.5);
-    if (!onHead) i = 0;
+    // Glasses can go up on your head, and the ID card into the bag you are wearing.
+    let i = player.carry.findIndex((k) => Logic.WORN[k]);
+    const onMe = i >= 0 && (day.plan.n <= 3 || day.rand() < 0.5);
+    if (!onMe) i = 0;
     const it = player.carry.splice(i, 1)[0],
-      at = onHead ? 'head' : spot;
+      at = onMe ? Logic.WORN[it] : spot;
     const d = {
       item: it,
       spot: at,
@@ -358,7 +360,8 @@
     };
     day.placed.push(d);
     day.drops.push(d);
-    if (onHead) player.specs = true;
+    if (at === 'head') player.specs = true;
+    if (at === 'bag') player.bagged = true;
     Sound.play('tok');
   }
   // Later in the week you also pick old things back up without noticing, and carry them off.
@@ -436,7 +439,7 @@
   function sayIt() {
     if (!day || !day.plan.can.say || mode !== 'rush' || day.sayWait > 0) return;
     const d =
-      day.placed.find((p) => !p.said && p.spot === 'head') ||
+      day.placed.find((p) => !p.said && Logic.worn(p.spot)) ||
       day.placed.find((p) => !p.said && dist(...SPOTS[p.spot].stand, player.x, player.y) < 120);
     if (d) {
       d.said = true;
@@ -551,6 +554,8 @@
         busy: player.busy,
         carry: player.carry.slice(),
         specs: player.specs,
+        bag: player.bag,
+        bagged: player.bagged,
         lean: player.lean,
         focus: point && toHome(point),
         placed: day.placed.map((p) => ({ item: p.item, spot: p.spot, slot: p.slot, pop: p.pop })),
@@ -626,11 +631,13 @@
     burst(...toScreen(player.x, player.y - 110), 18, 420, 330);
   }
   function patSelf() {
-    const p = remaining().find((q) => q.spot === 'head');
+    const p = remaining().find((q) => Logic.worn(q.spot));
     if (p) {
       take([p]);
-      player.specs = false;
-      speak('They were on my HEAD?!', 2.4);
+      const bag = p.spot === 'bag';
+      if (bag) player.bagged = false;
+      else player.specs = false;
+      speak(bag ? 'It was in my BAG?!' : 'They were on my HEAD?!', 2.4);
     } else {
       speak('Pockets? Pyjamas have no pockets.', 1.4);
       Sound.play('empty');
@@ -672,7 +679,7 @@
     const p = named || remaining().find((q) => q.item === it) || remaining()[0];
     if (!p) return '';
     const before = day.clues[p.item] || ROOMS.map((q) => q.id),
-      truth = p.spot === 'head' ? null : roomAt(SPOTS[p.spot].stand[0]).id,
+      truth = Logic.worn(p.spot) ? null : roomAt(SPOTS[p.spot].stand[0]).id,
       after = Logic.narrow(before, truth, day.rand),
       names = (list) => ROOMS.filter((q) => list.includes(q.id)).map((q) => q.name.toLowerCase());
     day.clues[p.item] = after;
@@ -730,9 +737,9 @@
       if (day.looking.t > 0.42) finishLook(day.looking.spot);
     } else if (goal && !path.length) look(goal);
     const left = remaining();
-    if (left.length === 1 && left[0].spot === 'head') {
+    if (left.length && left.every((p) => Logic.worn(p.spot))) {
       day.headWait = (day.headWait || 0) + dt;
-      if (day.headWait > 3.5 && !toast) note('You have looked everywhere except at yourself.', 5);
+      if (day.headWait > 3.5 && !toast) note('You have looked everywhere except on yourself. Click yourself.', 5);
     }
     if (day.ghost) {
       day.ghost.i += dt * (day.tape.length / 5);
@@ -768,7 +775,7 @@
       .slice()
       .sort((a, b) => a.said - b.said || !!a.taken - !!b.taken)
       .slice(0, 4)
-      .sort((a, b) => (a.spot === 'head') - (b.spot === 'head') || a.frame - b.frame);
+      .sort((a, b) => Logic.worn(a.spot) - Logic.worn(b.spot) || a.frame - b.frame);
     if (!clips.length) return showResult();
     tapeState = { clips, i: 0, t: 0, frozen: false };
     Sound.play('tape');
@@ -1272,10 +1279,9 @@
     // things you said out loud stay marked
     for (const p of remaining())
       if (p.said || p.seen) {
-        const s =
-            p.spot === 'head'
-              ? [player.x + 56, player.y - 172]
-              : [SPOTS[p.spot].put[0], Math.max(106, SPOTS[p.spot].box[1] - 18)],
+        const s = Logic.worn(p.spot)
+            ? [player.x + 56, player.y - 172]
+            : [SPOTS[p.spot].put[0], Math.max(106, SPOTS[p.spot].box[1] - 18)],
           b = Math.sin(T * 5) * 3;
         rr(ctx, s[0] - 22, s[1] - 22 + b, 46, 46, 4, 'rgba(60,20,50,.25)');
         rr(ctx, s[0] - 24, s[1] - 26 + b, 46, 46, 4, '#ffe27a');
@@ -1803,8 +1809,8 @@
       at = back ? d.frame + 40 - (s.t / BACK) * 72 : d.frame - 32 + ft * 17,
       idx = Math.max(0, Math.min(day.tape.length - 1, Math.round(at))),
       f = day.tape[idx],
-      head = d.spot === 'head',
-      sp = head ? [d.x, d.y - 166] : SPOTS[d.spot].put,
+      head = Logic.worn(d.spot),
+      sp = head ? [d.x + (d.spot === 'bag' ? 32 : 0), d.y - (d.spot === 'bag' ? 62 : 166)] : SPOTS[d.spot].put,
       u = s.t - CLIP,
       punch = s.frozen ? Math.min(1, u * 7) : 0,
       tx = head ? d.x : (sp[0] + d.x) / 2,
@@ -1840,7 +1846,12 @@
         doing = `You were ${CHORES[d.chore].doing}.`,
         times = d.passed === 1 ? 'once' : `${d.passed} times`,
         passed = d.passed && !head ? `, and you walked past ${many ? 'them' : 'it'} ${times}` : '',
-        sat = secs >= 3 ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${passed}.` : '';
+        sat =
+          d.spot === 'bag'
+            ? ' Then you carried it all over the flat.'
+            : secs >= 3
+              ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${passed}.`
+              : '';
       drawCaught(cam, sp, d.item, u, line, d.said ? doing : doing + sat, d.said);
       if (d.focus && !d.said) {
         const [x, y] = place(d.focus);

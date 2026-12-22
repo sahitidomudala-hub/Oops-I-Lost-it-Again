@@ -1622,6 +1622,24 @@
         ],
         skin,
       );
+    if (p.bag) {
+      const s = side || 1,
+        bx = s * (side ? -13 : 21) + sway * 0.5;
+      c.strokeStyle = C.ink;
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(-s * (side ? -9 : 13), -79);
+      c.quadraticCurveTo(0, -60, bx, -48);
+      c.stroke();
+      c.strokeStyle = '#8f5bd6';
+      c.lineWidth = 3.4;
+      c.stroke();
+      if (p.bagged) item(c, 'id', bx + 1, -56, 0.72, 0.2);
+      rr(c, bx - 14, -51, 28, 26, 7, C.ink);
+      rr(c, bx - 12, -49, 24, 22, 5, '#8f5bd6');
+      rr(c, bx - 12, -49, 24, 9, 4, '#a97be8');
+      oval(c, bx, -40, 2.6, 2.6, '#ffcf3d');
+    }
     if (side) arm(side);
     if (!back && !side && (hold || p.busy)) (arm(-1), arm(1));
     // head, tilted a little into the walk
@@ -2276,7 +2294,7 @@
       });
     list.push({ y: 238.2, d: () => moving(c, st) });
     for (const it of st.placed) {
-      if (it.spot === 'head') continue;
+      if (!SPOTS[it.spot]) continue; // on you, not in the room
       const s = SPOTS[it.spot],
         f = it.pop == null ? 1 : Math.min(1, it.pop);
       const base = s.stand[1] - 27,

@@ -107,3 +107,12 @@ test('each clue rules out rooms and never the right one', () => {
     assert.deepEqual(head, [], 'glasses on your head are in no room');
   }
 });
+
+test('on Tuesday the ID card is picked up with a chore still to come', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const { queue } = L.dayPlan(2, L.rng(seed));
+    const at = queue.findIndex((q) => q.item === 'id');
+    assert.ok(queue.slice(at).some((q) => q.kind === 'chore'));
+    assert.ok(queue.slice(at).some((q) => q.kind === 'get' && q.item !== 'id'));
+  }
+});

@@ -17,6 +17,7 @@ const PLACES = {
   washroom: ['washroom', 'bathroom', 'sink', 'basin', 'tap'],
   table: ['table', 'newspaper', 'laptop'],
   head: ['head', 'forehead', 'hair', 'face', 'wearing', 'mirror'],
+  bag: ['bag', 'backpack', 'handbag', 'purse'],
   door: ['door', 'lock'],
   bed: ['bed', 'pillow', 'blanket'],
   desk: ['desk'],
@@ -81,7 +82,7 @@ export function ammaPrompt(question, missing, habits, talk = []) {
         ? ' They guessed the right place for this one. Say YES and send them there.'
         : ' They guessed the wrong place for this one. Say no and hint again.'
       : '';
-    return `- ${ITEMS[m.item].name} (id "${m.item}"): put down while they were ${m.doing || 'half asleep'}. In plain sight for ${m.sight} seconds. Walked past it ${m.passed} times.${said}`;
+    return `- ${ITEMS[m.item].name} (id "${m.item}"): put down while they were ${m.doing || 'half asleep'}. ${Logic.worn(m.spot) ? 'It has been with them the whole time.' : `In plain sight for ${m.sight} seconds. Walked past it ${m.passed} times.`}${said}`;
   });
   return [
     {

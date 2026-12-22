@@ -64,7 +64,12 @@
     shelf: 'on the bookshelf',
     bed: 'on the bed',
     head: 'on your own head',
+    bag: 'in your own bag',
   };
+
+  // Places that go wherever you go, so no room is ever the right one.
+  const WORN = { specs: 'head', id: 'bag' };
+  const worn = (spot) => spot === 'head' || spot === 'bag';
 
   const AMMA = [
     ['Did you eat?', 'Yes, Amma', ['Who is this?', 'Wrong number']],
@@ -153,6 +158,8 @@
     // The thing today is all about comes first, so it is the first thing you lose.
     const key = (STORY[n - 1] || AFTER).key;
     gets.sort((a, b) => (b.item === key) - (a.item === key));
+    // On Tuesday the ID card comes next, so there is time for it to end up in your own bag.
+    if (n === 2) gets.sort((a, b) => (a.item === 'keys') - (b.item === 'keys'));
     const chores = shuffle(Object.keys(CHORES), rand).map((spot) => ({ kind: 'chore', spot }));
     const queue = [];
     // Pick up, get interrupted, repeat. Leftover chores pile up at the end.
@@ -320,6 +327,7 @@
     if (banked >= 4) return ['The Bowl Believer', `${banked} things went straight in the bowl. No drama.`];
     if (passed >= 4) return ['The Walk-Past Champion', `You walked right past your own lost things ${passed} times.`];
     if (at('head')) return ['The Glasses Wearer', 'You looked for your glasses with your glasses on your head.'];
+    if (at('bag')) return ['The Bag Carrier', 'Your ID card was in your own bag. You carried it all over the flat.'];
     if (at('fridge'))
       return ['The Fridge Filer', `You put your ${thing(at('fridge'))} in the fridge and said nothing.`];
     if (at('sofa')) return ['The Sofa Feeder', `You fed your ${thing(at('sofa'))} to the sofa and said nothing.`];
@@ -337,6 +345,8 @@
     ITEMS,
     CHORES,
     WHERE,
+    WORN,
+    worn,
     AMMA,
     DAYS,
     LATE_PER_MISS,
