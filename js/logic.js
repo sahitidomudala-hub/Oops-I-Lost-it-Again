@@ -335,6 +335,18 @@
     return HABITS[Object.keys(count).sort((a, b) => count[b] - count[a])[0]];
   }
 
+  // Did the habits help? Compares the first and latest day shown, and doesn't flatter.
+  function growth(days) {
+    const [a, b] = [days[0], days[days.length - 1]],
+      [m, n] = [chances(a), chances(b)];
+    if (days.length < 2 || !m || !n) return 'How often you caught yourself';
+    const [was, now] = [a.noticed / m, b.noticed / n];
+    if (now > was) return `${a.name} you noticed ${a.noticed} of ${m}. ${b.name}, ${b.noticed} of ${n}!`;
+    if (now === 1) return `${b.noticed} of ${n} again. Who are you?`;
+    if (!b.noticed) return `${b.name}, still 0 of ${n}. Amma is not surprised.`;
+    return `${b.name}, only ${b.noticed} of ${n}. The sofa thanks you.`;
+  }
+
   // The week's verdict. The second line is always counted from what the player did.
   function losingType(days) {
     const drops = days.flatMap((d) => d.drops);
@@ -394,6 +406,7 @@
     STORY,
     TALE,
     habit,
+    growth,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Logic = api;

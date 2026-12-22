@@ -2279,11 +2279,13 @@
     const list = history.slice(-3),
       h = 66 + list.length * 58;
     rr(ctx, 636, 164, 588, h, 22, C.paper);
-    text(ctx, 'How often you caught yourself', 930, 194, 22, '#54446a', { w: 600 });
+    text(ctx, Logic.growth(list), 930, 194, 24, C.ink, { max: 550 });
     list.forEach((d, i) => {
       const y = 218 + i * 58,
         all = Logic.chances(d);
-      text(ctx, d.name, 660, y + 24, 23, C.ink, { align: 'left' });
+      text(ctx, d.name, 660, y + 15, 21, C.ink, { align: 'left' });
+      const habits = ['No habit yet', 'Say it out loud', 'And the key bowl'][Math.min(d.plan.n, 3) - 1];
+      text(ctx, habits, 660, y + 37, 15, '#6d5d7d', { align: 'left', w: 600 });
       for (let j = 0; j < all; j++) rr(ctx, 800 + j * 62, y + 4, 56, 40, 9, j < d.noticed ? C.marigold : '#e6dcea');
       text(ctx, all ? `${d.noticed} of ${all}` : 'None', 1202, y + 24, 22, C.ink, { align: 'right' });
     });

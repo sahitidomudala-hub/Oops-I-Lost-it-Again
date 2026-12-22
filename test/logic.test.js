@@ -117,3 +117,14 @@ test('on Tuesday the ID card is picked up with a chore still to come', () => {
     assert.ok(queue.slice(at).some((q) => q.kind === 'get' && q.item !== 'id'));
   }
 });
+
+test('the report compares days truthfully, better or worse', () => {
+  const day = (name, noticed, n) => ({ name, noticed, drops: Array(n).fill({}) });
+  assert.equal(
+    L.growth([day('Monday', 0, 2), day('Wednesday', 3, 3)]),
+    'Monday you noticed 0 of 2. Wednesday, 3 of 3!',
+  );
+  assert.match(L.growth([day('Monday', 0, 2), day('Wednesday', 0, 3)]), /still 0 of 3/);
+  assert.match(L.growth([day('Tuesday', 2, 2), day('Wednesday', 1, 3)]), /only 1 of 3/);
+  assert.equal(L.growth([day('Monday', 0, 0)]), 'How often you caught yourself');
+});

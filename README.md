@@ -22,7 +22,7 @@ You have three mornings to get home to Amma for Sankranti: buy her biscuits on M
 4. **Call Amma** if you can't remember. Ask in your own words, by voice or typing. The clock stops while you talk, and each of her answers rules out rooms.
 5. **CCTV shows the moment you did it:** what you were doing, where your cursor was, and how often you walked past the thing afterwards.
 
-Monday has no countdown. Tuesday adds a habit, **say it out loud**. Wednesday adds another, **the key bowl by the door**. The story ends at Amma's house, where it is your turn to help her find something. Then you get your "losing type" and one habit to try at home, picked from what caught you out most. From Thursday, ordinary mornings go on for as long as you can keep up.
+Monday has no countdown. Tuesday adds a habit, **say it out loud**. Wednesday adds another, **the key bowl by the door**. The story ends at Amma's house, where it is your turn to help her find something. Then a report compares your days honestly, from no habit to both habits, and gives you your "losing type" and one habit to try at home, picked from what caught you out most. From Thursday, ordinary mornings go on for as long as you can keep up.
 
 ## What the AI does
 
