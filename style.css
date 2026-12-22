@@ -1,11 +1,62 @@
-@font-face { font-family: "Baloo 2"; font-weight: 600; src: url(fonts/baloo-2-latin-600-normal.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "Baloo 2"; font-weight: 800; src: url(fonts/baloo-2-latin-800-normal.woff2) format("woff2"); font-display: swap; }
-* { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; }
-body { background: #ffb81c; color: #2b1a3d; font: 600 17px/1.4 "Baloo 2", "Trebuchet MS", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
-canvas { display: block; width: min(100vw, 177.78vh); width: min(100vw, 177.78dvh); height: auto; aspect-ratio: 16 / 9; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-@media (min-width: 900px) and (min-height: 560px) {
-  canvas { width: min(96vw, 170vh); border-radius: 18px; box-shadow: 0 10px 0 #d99400; }
+@font-face {
+  font-family: 'Baloo 2';
+  font-weight: 600;
+  src: url(fonts/baloo-2-latin-600-normal.woff2) format('woff2');
+  font-display: swap;
 }
-#turn { display: none; padding: 14px; text-align: center; }
-@media (orientation: portrait) and (max-width: 700px) { #turn { display: block; } }
+@font-face {
+  font-family: 'Baloo 2';
+  font-weight: 800;
+  src: url(fonts/baloo-2-latin-800-normal.woff2) format('woff2');
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  background: #ffb81c;
+  color: #2b1a3d;
+  font:
+    600 17px/1.4 'Baloo 2',
+    'Trebuchet MS',
+    sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  width: min(100vw, 177.78vh);
+  width: min(100vw, 177.78dvh);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  touch-action: none;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  canvas {
+    width: min(96vw, 170vh);
+    border-radius: 18px;
+    box-shadow: 0 10px 0 #d99400;
+  }
+}
+#turn {
+  display: none;
+  padding: 14px;
+  text-align: center;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  #turn {
+    display: block;
+  }
+}

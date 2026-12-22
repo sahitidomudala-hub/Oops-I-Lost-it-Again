@@ -6,15 +6,27 @@ test('every day hands you each item once, and always interrupts you after it', (
   for (let seed = 0; seed < 300; seed++) {
     for (let n = 1; n <= 9; n++) {
       const plan = L.dayPlan(n, L.rng(seed));
-      const gets = plan.queue.filter((q) => q.kind === 'get').map((q) => q.item).sort();
+      const gets = plan.queue
+        .filter((q) => q.kind === 'get')
+        .map((q) => q.item)
+        .sort();
       assert.deepEqual(gets, plan.items.slice().sort());
-      const chores = plan.queue.filter((q) => q.kind === 'chore').map((q) => q.spot);
+      const chores = plan.queue.filter((q) => q.kind === 'chore' && !q.again).map((q) => q.spot);
       assert.equal(new Set(chores).size, chores.length, 'no chore repeats');
-      assert.ok(chores.every((c) => L.CHORES[c]), 'chores are real');
+      const again = plan.queue.filter((q) => q.again);
+      assert.equal(again.length, n >= 4 ? 1 : 0, 'one revisit from Thursday on');
+      assert.ok(again.every((q) => chores.includes(q.spot)));
+      assert.ok(
+        chores.every((c) => L.CHORES[c]),
+        'chores are real',
+      );
       plan.queue.forEach((q, i) => {
         if (q.kind === 'get') assert.equal(plan.queue[i + 1].kind, 'chore');
       });
-      assert.ok(gets.every((g) => !chores.includes(L.ITEMS[g].from)), 'chores never share a spot with a pickup');
+      assert.ok(
+        gets.every((g) => !chores.includes(L.ITEMS[g].from)),
+        'chores never share a spot with a pickup',
+      );
     }
   }
 });
@@ -26,7 +38,16 @@ test('missed chores and muttering cost time, with a floor', () => {
 });
 
 test('the insight only says things that are true of the round', () => {
-  const base = { name: 'Monday', total: 3, banked: 0, noticed: 0, collected: 1, checks: { bed: 3 }, wrong: 4, missed: 1 };
+  const base = {
+    name: 'Monday',
+    total: 3,
+    banked: 0,
+    noticed: 0,
+    collected: 1,
+    checks: { bed: 3 },
+    wrong: 4,
+    missed: 1,
+  };
   const drop = (said, alerts) => ({ spot: 'sofa', held: 4, alerts, said });
   const day = { ...base, drops: [drop(false, 1), drop(false, 1), drop(false, 0)] };
   const out = L.insight(day, null);

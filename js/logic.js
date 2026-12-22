@@ -10,22 +10,56 @@
 
   // Every chore needs your hands, so whatever you were holding goes down there.
   const CHORES = {
-    stove: { ask: 'Milk is boiling over!', game: 'needle', prompt: 'Turn it off in the green', doing: 'saving the milk' },
+    stove: {
+      ask: 'Milk is boiling over!',
+      game: 'needle',
+      prompt: 'Turn it off in the green',
+      doing: 'saving the milk',
+    },
     sofa: { ask: 'Amma is calling', game: 'amma', prompt: '', doing: 'on the phone with Amma' },
-    fridge: { ask: 'Fridge door is beeping', game: 'mash', prompt: 'Shove it shut!', doing: 'fighting the fridge door' },
-    plant: { ask: 'Tulsi needs water', game: 'needle', prompt: 'Stop pouring in the green', doing: 'watering the tulsi' },
+    fridge: {
+      ask: 'Fridge door is beeping',
+      game: 'mash',
+      prompt: 'Shove it shut!',
+      doing: 'fighting the fridge door',
+    },
+    plant: {
+      ask: 'Tulsi needs water',
+      game: 'needle',
+      prompt: 'Stop pouring in the green',
+      doing: 'watering the tulsi',
+    },
     iron: { ask: 'Iron is still on!', game: 'mash', prompt: 'Yank the plug!', doing: 'unplugging the iron' },
-    pooja: { ask: 'Diya went out', game: 'needle', prompt: 'Strike the match in the green', doing: 'lighting the diya' },
-    washroom: { ask: 'Tap is still running!', game: 'mash', prompt: 'Tighten that tap!', doing: 'closing the washroom tap' },
+    pooja: {
+      ask: 'Diya went out',
+      game: 'needle',
+      prompt: 'Strike the match in the green',
+      doing: 'lighting the diya',
+    },
+    washroom: {
+      ask: 'Tap is still running!',
+      game: 'mash',
+      prompt: 'Tighten that tap!',
+      doing: 'closing the washroom tap',
+    },
     table: { ask: 'Laptop wants an OTP', game: 'otp', prompt: '', doing: 'typing an OTP' },
   };
 
   const WHERE = {
-    stove: 'next to the milk pan', sofa: 'between the sofa cushions', fridge: 'in the fridge',
-    plant: 'in the tulsi pot', iron: 'on the ironing board', pooja: 'beside the diya',
-    washroom: 'on the washroom sink', table: 'under the newspaper', bowl: 'in the bowl',
-    door: 'in the door', wardrobe: 'in the wardrobe', washer: 'in the washing machine',
-    desk: 'on the desk', bed: 'on the bed',
+    stove: 'next to the milk pan',
+    sofa: 'between the sofa cushions',
+    fridge: 'in the fridge',
+    plant: 'in the tulsi pot',
+    iron: 'on the ironing board',
+    pooja: 'beside the diya',
+    washroom: 'on the washroom sink',
+    table: 'under the newspaper',
+    bowl: 'in the bowl',
+    door: 'in the door',
+    wardrobe: 'in the wardrobe',
+    washer: 'in the washing machine',
+    desk: 'on the desk',
+    bed: 'on the bed',
     head: 'on your own head',
   };
 
@@ -71,11 +105,20 @@
     }
     const extra = n === 1 ? 1 : 2;
     queue.push(...chores.slice(0, extra));
+    // From Thursday, one early chore flares up again, so you revisit something you already put down.
+    const moves = n >= 4;
+    if (moves)
+      queue.splice(queue.length - 1, 0, {
+        kind: 'chore',
+        spot: queue.find((q) => q.kind === 'chore').spot,
+        again: true,
+      });
     return {
       n,
       name: DAYS[(n - 1) % 7],
       items,
       queue,
+      moves,
       rush: [44, 50, 56][n - 1] || 52,
       together: n >= 4 ? 3 : 2,
       ring: Math.max(9, 14 - n),
@@ -91,7 +134,9 @@
 
   function score(day) {
     return (
-      day.collected * 100 + day.choresDone * 20 + day.noticed * 50 +
+      day.collected * 100 +
+      day.choresDone * 20 +
+      day.noticed * 50 +
       (day.caught ? 200 + Math.round(day.secondsLeft) * 10 : 0)
     );
   }
@@ -105,7 +150,12 @@
     const n = d.length;
     const facts = [];
     if (!n) {
-      return { head: day.banked ? 'Nothing went missing. The bowl did the remembering.' : 'You put nothing down today. Your chores noticed.', facts };
+      return {
+        head: day.banked
+          ? 'Nothing went missing. The bowl did the remembering.'
+          : 'You put nothing down today. Your chores noticed.',
+        facts,
+      };
     }
     const things = (k) => (k === 1 ? '1 thing' : `${k} things`);
     const busy = d.filter((x) => x.alerts > 0).length;
@@ -115,9 +165,10 @@
     if (previous && previous.drops.length && day.noticed / chances(day) > previous.noticed / chances(previous)) {
       head = `${previous.name} you caught yourself ${previous.noticed} of ${chances(previous)} times. Today, ${day.noticed} of ${chances(day)}.`;
     } else if (unseen && unseen === n && busy >= 2) {
-      head = busy === n
-        ? `${n === 2 ? 'Both' : `All ${n}`} things you put down vanished while something else was ringing.`
-        : `${busy} of the ${things(n)} you put down vanished while something else was ringing.`;
+      head =
+        busy === n
+          ? `${n === 2 ? 'Both' : `All ${n}`} things you put down vanished while something else was ringing.`
+          : `${busy} of the ${things(n)} you put down vanished while something else was ringing.`;
     } else if (unseen) {
       head = `You put down ${things(n)} and ${unseen === n ? 'said nothing about any of it' : `let ${unseen} slip by`}.`;
     } else {
@@ -132,11 +183,28 @@
     } else if (day.collected === day.total) {
       facts.push('You never looked in a wrong place.');
     }
-    if (day.missed) facts.push(`${day.missed} missed ${day.missed === 1 ? 'chore' : 'chores'} made you ${day.missed * LATE_PER_MISS} seconds later.`);
+    if (day.missed)
+      facts.push(
+        `${day.missed} missed ${day.missed === 1 ? 'chore' : 'chores'} made you ${day.missed * LATE_PER_MISS} seconds later.`,
+      );
     return { head, facts };
   }
 
-  const api = { ITEMS, CHORES, WHERE, AMMA, DAYS, LATE_PER_MISS, rng, shuffle, dayPlan, searchTime, score, chances, insight };
+  const api = {
+    ITEMS,
+    CHORES,
+    WHERE,
+    AMMA,
+    DAYS,
+    LATE_PER_MISS,
+    rng,
+    shuffle,
+    dayPlan,
+    searchTime,
+    score,
+    chances,
+    insight,
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Logic = api;
 })(this);
