@@ -688,8 +688,8 @@
     Sound.play('tape');
     setMode('tape');
   }
-  const CLIP = 2.9,
-    FREEZE = 2.3;
+  const CLIP = 3.2,
+    FREEZE = 3;
   function nextClip() {
     tapeState.i++;
     tapeState.t = 0;
@@ -769,8 +769,31 @@
   }
 
   // ---------- drawing helpers ----------
+  // Chunky inked lettering.
+  function sign(s, x, y, size, fill, o = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(o.tilt || 0);
+    ctx.font = `800 ${size}px ${Art.FONT}`;
+    ctx.textAlign = o.align || 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = size * 0.2;
+    ctx.strokeText(s, 0, size * 0.13);
+    ctx.lineWidth = size * 0.17;
+    ctx.strokeText(s, 0, size * 0.04);
+    ctx.fillStyle = fill;
+    ctx.fillText(s, 0, size * 0.04);
+    ctx.restore();
+  }
+  function plate(x, y, w, h, r, fill) {
+    rr(ctx, x - 3, y - 3, w + 6, h + 10, r + 3, C.ink);
+    rr(ctx, x, y, w, h, r, fill);
+  }
   function button(x, y, w, h, label, fn, o = {}) {
     const over = mouse.x > x && mouse.x < x + w && mouse.y > y && mouse.y < y + h && !o.off;
+    rr(ctx, x - 3, y - 3, w + 6, h + 11, 17, C.ink);
     rr(ctx, x, y + 5, w, h, 14, o.off ? '#b9aeb6' : o.shade || '#b81f52');
     rr(ctx, x, y + (over ? 2 : 0), w, h, 14, o.off ? '#d8d0d4' : o.fill || C.pink);
     text(ctx, label, x + w / 2, y + h / 2 + (over ? 2 : 0), o.size || 24, o.off ? '#756a78' : o.ink || '#fff', {
@@ -779,17 +802,20 @@
     if (!o.off) buttons.push({ x, y, w, h, fn });
   }
   function bubble(x, y, w, h, fill, tipX) {
-    rr(ctx, x + 3, y + 5, w, h, 14, 'rgba(60,20,50,.25)');
-    poly(
-      ctx,
-      [
-        [tipX - 9, y + h - 2],
-        [tipX + 9, y + h - 2],
-        [tipX, y + h + 12],
-      ],
-      fill,
-    );
-    rr(ctx, x, y, w, h, 14, fill);
+    const tip = (d, tone) =>
+      poly(
+        ctx,
+        [
+          [tipX - 10 - d, y + h - 3],
+          [tipX + 10 + d, y + h - 3],
+          [tipX, y + h + 12 + d * 1.6],
+        ],
+        tone,
+      );
+    rr(ctx, x - 3, y - 3, w + 6, h + 6, 16, C.ink);
+    tip(3.5, C.ink);
+    rr(ctx, x, y, w, h, 13, fill);
+    tip(0, fill);
   }
   const clampX = (x, w) => Math.max(10, Math.min(W - w - 10, x));
   function headY(spot) {
@@ -840,7 +866,7 @@
       y = Math.max(280, Math.min(H - h - 24, player.y - 40));
     x = clampX(x, w);
     if (mini.wait > 0) x += Math.sin(T * 60) * 6;
-    rr(ctx, x + 4, y + 7, w, h, 18, 'rgba(60,20,50,.3)');
+    plate(x, y, w, h, 18, C.ink);
     rr(ctx, x, y, w, h, 18, mini.done ? '#c9f3d2' : C.paper);
     text(
       ctx,
@@ -901,7 +927,7 @@
     const search = mode === 'search',
       left = search ? day.searchLeft : day.left,
       p = search ? left / day.searchMax : left / day.plan.rush;
-    rr(ctx, 14, 12, 330, 48, 15, C.ink);
+    plate(14, 12, 330, 46, 14, C.ink);
     if (search) {
       text(ctx, 'Cab leaves in', 30, 37, 20, '#fff', { align: 'left' });
       text(ctx, String(Math.max(0, Math.ceil(left))), 178, 37, 32, left < 8 ? '#ff8f7f' : C.marigold);
@@ -913,8 +939,11 @@
     rr(ctx, 210, 29, 118, 14, 7, '#5b4a6b');
     rr(ctx, 210, 29, Math.max(8, 118 * p), 14, 7, p < 0.3 ? C.coral : C.marigold);
     const wide = day.plan.items.length * 52 + 16;
-    rr(ctx, 356, 12, wide, 48, 15, C.paper);
+    plate(360, 12, wide, 46, 14, C.paper);
+    ctx.save();
+    ctx.translate(4, 0);
     checklist(390, 35, 1, (k) => (search ? day.got[k] && 'ok' : day.hold[k] != null && 'ok'));
+    ctx.restore();
     if (search) {
       if (Amma.online) button(1000, 12, 212, 46, 'Call Amma (E)', callAmma, { size: 21, off: !remaining().length });
       else
@@ -936,7 +965,7 @@
   function soundButton() {
     const x = 1222,
       y = 12;
-    rr(ctx, x, y, 46, 46, 14, C.paper);
+    plate(x, y, 46, 46, 14, C.paper);
     poly(
       ctx,
       [
@@ -967,8 +996,18 @@
     buttons.push({ x, y, w: 46, h: 46, fn: () => Sound.toggle() });
   }
   function world(extra) {
-    const st = { t: T, placed: [], alerts: [], player, clock: day ? clockNow() : 495, bowlOn: false, ...extra };
-    Art.scene(ctx, st);
+    const hurry = !day ? 0 : mode === 'rush' ? 1 - day.left / 9 : mode === 'search' ? 1 - day.searchLeft / 9 : 0;
+    Art.scene(ctx, {
+      t: T,
+      placed: [],
+      alerts: [],
+      player,
+      clock: day ? clockNow() : 495,
+      bowlOn: false,
+      mess: day ? day.choresDone + (day.plan.n - 1) : 3,
+      tense: Math.max(0, Math.min(1, hurry)),
+      ...extra,
+    });
   }
   function visible() {
     return mode === 'rush' ? day.placed : day.placed.filter((p) => p.seen && !p.taken);
@@ -997,26 +1036,54 @@
     ctx.fillStyle = `rgba(43,26,61,${a})`;
     ctx.fillRect(0, 0, W, H);
   }
+  // The title is the joke itself: panicking, with everything in plain sight and glasses on your head.
   function drawTitle() {
-    const spots = ['sofa', 'fridge', 'plant', 'iron'];
-    world({
-      player: { ...newPlayer(640, 640), mood: Math.floor(T / 2) % 2 ? 'panic' : 'calm', specs: true },
-      placed: ['buds', 'wallet', 'keys', 'id'].map((k, i) => ({ item: k, spot: spots[i], slot: 0, pop: 9 })),
-      bowlOn: true,
+    const look = Math.floor(T / 1.3) % 4,
+      hop = Math.abs(Math.sin(T * 5)) * 3;
+    ctx.save();
+    const z = 1.42 + Math.sin(T * 0.25) * 0.02,
+      cam = aim(620, 470, z);
+    ctx.scale(z, z);
+    ctx.translate(-cam.vx, -cam.vy);
+    Art.scene(ctx, {
+      t: T,
+      player: {
+        ...newPlayer(640, 640 - hop),
+        dir: ['left', 'down', 'right', 'down'][look],
+        mood: 'panic',
+        specs: true,
+      },
+      placed: [
+        ['buds', 'sofa'],
+        ['wallet', 'table'],
+        ['keys', 'iron'],
+      ].map(([k, spot]) => ({ item: k, spot, slot: 0, pop: 9 })),
+      alerts: [],
+      bowlOn: false,
+      clock: 509,
+      mess: 7,
     });
-    rr(ctx, 196, 214, 888, 218, 30, 'rgba(60,20,50,.3)');
-    rr(ctx, 190, 204, 888, 218, 30, C.pink);
-    rr(ctx, 202, 216, 864, 194, 22, '#f5487f');
-    text(ctx, TITLE, 634, 288, 88, '#fff', { max: 820 });
-    text(ctx, 'A hidden object game where you’re the one who hid everything.', 634, 366, 27, '#fff', {
-      w: 600,
-      max: 820,
-    });
+    ctx.restore();
+    const g = ctx.createLinearGradient(0, 0, 0, 330);
+    g.addColorStop(0, 'rgba(43,16,70,.88)');
+    g.addColorStop(0.6, 'rgba(43,16,70,.5)');
+    g.addColorStop(1, 'rgba(43,16,70,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, 330);
+    const words = [
+      ['Oops,', 296, 92, 104, '#ffcf3d', -0.05],
+      ['I Lost It', 648, 84, 104, '#fff', 0.015],
+      ['Again', 990, 94, 112, '#ff6f9f', 0.05],
+    ];
+    words.forEach(([w, x, y, size, col, tilt], i) =>
+      sign(w, x, y + Math.sin(T * 2.2 + i) * 4, size, col, { tilt: tilt + Math.sin(T * 1.6 + i * 2) * 0.012 }),
+    );
+    sign('You hid everything yourself. You just didn’t notice.', 640, 182, 33, '#fff');
     button(
-      520,
-      450,
-      240,
-      72,
+      958,
+      586,
+      262,
+      84,
       'Play',
       () => {
         Sound.start();
@@ -1024,10 +1091,10 @@
         if (introDone) restart(true);
         else setMode('intro');
       },
-      { size: 36, fill: C.marigold, shade: '#c98500', ink: C.ink },
+      { size: 44, fill: C.marigold, shade: '#c98500', ink: C.ink },
     );
-    rr(ctx, 340, 664, 600, 40, 12, C.ink);
-    text(ctx, 'Click where to go, or use arrow keys and Space. New flat every day.', 640, 684, 20, '#fff', { w: 600 });
+    plate(52, 622, 330, 40, 12, C.ink);
+    text(ctx, 'Mouse, touch or arrow keys and Space', 217, 642, 18, '#fff', { w: 600 });
   }
   const CARDS = {
     1: ['Catch the cab with everything', ''],
@@ -1056,76 +1123,95 @@
       text(ctx, l, x + 82, cy + (i - (lines.length - 1) / 2) * size * 1.2, size, C.ink, { align: 'left', w: 600 }),
     );
   }
-  function drawSteps() {
+  function cabIcon(x, y, k) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    rr(ctx, -52, -19, 104, 40, 12, C.ink);
+    rr(ctx, -34, -41, 68, 34, [15, 15, 0, 0], C.ink);
+    rr(ctx, -49, -16, 98, 32, 9, C.marigold);
+    rr(ctx, -31, -38, 62, 30, [12, 12, 0, 0], C.marigold);
+    rr(ctx, -25, -32, 23, 17, 3, '#8fd9ff');
+    rr(ctx, 2, -32, 23, 17, 3, '#8fd9ff');
+    for (let i = 0; i < 8; i++) rr(ctx, -40 + i * 10, -3, 5, 5, 0, i % 2 ? '#fff' : C.ink);
+    for (const w of [-28, 28]) {
+      oval(ctx, w, 17, 13, 13, C.ink);
+      oval(ctx, w, 17, 5, 5, '#fff');
+    }
+    ctx.restore();
+  }
+  function drawSteps(y) {
     const steps = [
-      ['Grab your things', 'Yellow bubbles', '#ffe27a'],
-      ['Do the chores', 'White bubbles', '#ffd9d3'],
-      ['Find it all, then run', 'Before the cab leaves', '#c9f3d2'],
+      ['Grab your things', 'They pop up in yellow', '#ffe27a'],
+      ['Do the chores', 'You need your hands for these', '#ffd2cc'],
+      ['Find what you put down', 'Then run to the door', '#bdf0cb'],
     ];
     steps.forEach(([a, b, fill], i) => {
-      const x = 356 + i * 190;
-      rr(ctx, x, 300, 182, 168, 16, fill);
-      if (i === 0) {
-        item(ctx, 'keys', x + 52, 346, 1.5);
-        item(ctx, 'wallet', x + 128, 346, 1.4);
-      } else if (i === 1) {
-        oval(ctx, x + 91, 344, 27, 27, C.coral);
-        text(ctx, '!', x + 91, 344, 40, '#fff');
-      } else {
-        rr(ctx, x + 42, 336, 98, 32, 9, C.marigold);
-        rr(ctx, x + 60, 316, 58, 28, [12, 12, 0, 0], C.marigold);
-        rr(ctx, x + 66, 322, 21, 16, 3, '#8fd9ff');
-        rr(ctx, x + 91, 322, 21, 16, 3, '#8fd9ff');
-        for (const w of [62, 120]) {
-          oval(ctx, x + w, 368, 11, 11, C.ink);
-          oval(ctx, x + w, 368, 4, 4, '#fff');
-        }
+      const x = 446,
+        top = y + i * 78;
+      rr(ctx, x, top, 388, 68, 16, fill);
+      if (i === 0) item(ctx, 'keys', x + 40, top + 34, 1.3);
+      else {
+        oval(ctx, x + 40, top + 34, 22, 22, i === 1 ? C.coral : '#22915a');
+        text(ctx, i === 1 ? '!' : '?', x + 40, top + 34, 32, '#fff');
       }
-      text(ctx, a, x + 91, 408, 20, C.ink, { max: 168 });
-      text(ctx, b, x + 91, 436, 17, '#54446a', { w: 600, max: 168 });
+      text(ctx, a, x + 80, top + 24, 23, C.ink, { align: 'left', max: 296 });
+      text(ctx, b, x + 80, top + 48, 17, '#54446a', { align: 'left', w: 600, max: 296 });
     });
   }
+  // The day arrives on your phone, held up in front of the flat.
   function drawCard() {
     world({ bowlOn: day.plan.can.bowl });
-    veil(0.45);
-    const k = Math.min(1, modeT * 5),
+    veil(0.4);
+    const k = Math.min(1, modeT * 3.2),
+      up = (1 - k) ** 3 * 640,
       n = day.plan.n,
       c = CARDS[Math.min(4, n)];
     ctx.save();
-    ctx.translate(640, 350);
-    ctx.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
-    ctx.translate(-640, -350);
-    rr(ctx, 336, 146, 616, 424, 22, 'rgba(30,10,40,.35)');
-    rr(ctx, 330, 138, 616, 424, 22, C.paper);
-    rr(ctx, 330, 138, 616, 92, [22, 22, 0, 0], C.pink);
-    for (const x of [450, 826]) {
-      rr(ctx, x - 8, 118, 16, 44, 8, C.ink);
-    }
-    text(ctx, day.name, 638, 188, 52, '#fff');
-    text(ctx, c[0], 638, 274, 32, C.ink, { max: 560 });
-    if (n === 1) drawSteps();
+    ctx.translate(640, 372 + up);
+    ctx.rotate((1 - k) * 0.12);
+    ctx.translate(-640, -372);
+    rr(ctx, 410, 30, 460, 760, 58, C.ink);
+    rr(ctx, 416, 36, 448, 748, 52, '#5b4a6b');
+    rr(ctx, 424, 44, 432, 732, 46, '#fff4e2');
+    const g = ctx.createLinearGradient(0, 44, 0, 250);
+    g.addColorStop(0, '#ef2d6d');
+    g.addColorStop(1, '#ff8a4c');
+    rr(ctx, 424, 44, 432, 176, [46, 46, 0, 0], g);
+    rr(ctx, 584, 54, 112, 24, 12, C.ink);
+    text(ctx, '8:00', 470, 68, 18, '#fff');
+    rr(ctx, 790, 60, 30, 15, 4, '#fff');
+    rr(ctx, 793, 63, 9, 9, 2, '#ef2d6d');
+    text(ctx, day.name, 640, 114, 50, '#fff');
+    // cab booking
+    rr(ctx, 446, 152, 388, 82, 18, '#fff');
+    cabIcon(500, 198, 0.72);
+    text(ctx, 'Cab booked for 8:30', 556, 181, 24, C.ink, { align: 'left' });
+    text(ctx, 'Raju is on his way', 556, 209, 18, '#54446a', { align: 'left', w: 600 });
+    if (n === 1) drawSteps(248);
     else {
-      wrap(ctx, c[1], 520, 24).forEach((l, i) => text(ctx, l, 638, 324 + i * 32, 24, '#54446a', { w: 600 }));
-      if (idea && idea.forDay === n && (idea.say || idea.waiting))
-        quote(364, 396, 548, 78, idea.say || 'Amma is planning your day...');
-      else {
-        const n2 = day.plan.items.length;
-        day.plan.items.forEach((it, i) => item(ctx, it, 638 + (i - (n2 - 1) / 2) * 66, 444, 1.5));
-      }
+      const from = idea && idea.forDay === n && (idea.say || idea.waiting);
+      text(ctx, c[0], 640, 268, 28, C.ink, { max: 380 });
+      wrap(ctx, c[1], 372, 21).forEach((l, i) => text(ctx, l, 640, 304 + i * 27, 21, '#54446a', { w: 600 }));
+      if (from) quote(446, 392, 388, 98, idea.say || 'Amma is planning your day...');
     }
+    text(ctx, 'Take to work', 640, n === 1 ? 502 : 510, 18, '#54446a', { w: 600 });
+    const all = day.plan.items;
+    all.forEach((it, i) => item(ctx, it, 640 + (i - (all.length - 1) / 2) * 70, 548, 1.25));
     ctx.restore();
-    button(
-      538,
-      484,
-      200,
-      58,
-      'Go',
-      () => {
-        Sound.play('click');
-        setMode('rush');
-      },
-      { size: 28 },
-    );
+    if (k === 1)
+      button(
+        530,
+        596,
+        220,
+        68,
+        'Go',
+        () => {
+          Sound.play('click');
+          setMode('rush');
+        },
+        { size: 36 },
+      );
   }
   function drawCab() {
     world({ placed: modeT < 0.9 ? day.placed : visible().filter((p) => p.seen), bowlOn: day.plan.can.bowl });
@@ -1144,7 +1230,9 @@
       ctx.fillStyle = i % 2 ? C.ink : '#fff';
       ctx.fillRect(i * 50, 512, 50, 14);
     }
-    text(ctx, 'Your cab is here!', 640, 294, 74);
+    sign('Your cab is here!', 640, 290, 76, '#fff');
+    cabIcon(230, 310 + Math.sin(T * 30) * 1.5, 1.35);
+    cabIcon(1050, 310 + Math.sin(T * 30) * 1.5, 1.35);
     const n = day.plan.items.length,
       lost = remaining().length,
       flipped = (i) => modeT > 1.2 + i * 0.3;
@@ -1161,14 +1249,17 @@
     ctx.restore();
   }
   function drawOut() {
-    world({ player: day.caught && modeT > 0.4 ? null : player, bowlOn: day.plan.can.bowl });
+    world({ player: day.caught && modeT > 0.4 ? null : player, bowlOn: day.plan.can.bowl, tense: 0 });
     veil(0.35);
     const k = Math.min(1, modeT * 6),
-      h = 190 * k;
+      h = 220 * k;
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(0, 352 - h / 2, W, h + 16);
     ctx.fillStyle = day.caught ? '#35b85c' : C.coral;
     ctx.fillRect(0, 360 - h / 2, W, h);
+    cabIcon(day.caught ? 150 + modeT * 60 : 200 + modeT * modeT * 420, 356 + Math.sin(T * 30) * 1.5, 1.5);
     if (k === 1) {
-      text(ctx, day.caught ? 'Caught it!' : 'Cab cancelled', 640, 336, 72, '#fff');
+      sign(day.caught ? 'Caught it!' : 'Cab gone!', 700, 332, 92, '#fff', { tilt: -0.02 });
       const m = remaining().length;
       text(
         ctx,
@@ -1177,8 +1268,8 @@
           : m
             ? `₹60 fee, and ${m} ${m === 1 ? 'thing is' : 'things are'} still somewhere in this flat.`
             : 'You had everything. You just had to get to the door.',
-        640,
-        400,
+        700,
+        418,
         28,
         '#fff',
         { w: 600 },
@@ -1213,6 +1304,7 @@
       alerts: f.alerts,
       clock: f.clock,
       bowlOn,
+      flat: true,
     });
     tc.restore();
     tc.globalCompositeOperation = 'saturation';
@@ -1237,92 +1329,197 @@
     v.addColorStop(1, 'rgba(0,0,0,.65)');
     ctx.fillStyle = v;
     ctx.fillRect(0, 0, W, H);
-    if (Math.floor(T * 2) % 2 || still) oval(ctx, 44, 42, 9, 9, '#ff3b30');
+    if (Math.floor(T * 2) % 2 || still) oval(ctx, 62, 62, 10, 10, '#ff3b30');
     const two = (n) => String(Math.floor(n)).padStart(2, '0');
-    text(ctx, `CCTV, ${stamp} 08:${two(f.clock % 60)}:${two((f.clock * 60) % 60)}`, 64, 43, 26, '#eafff0', {
+    text(ctx, `REC  ${stamp} 08:${two(f.clock % 60)}:${two((f.clock * 60) % 60)}`, 84, 63, 27, '#eafff0', {
       align: 'left',
     });
+    ctx.strokeStyle = 'rgba(234,255,240,.65)';
+    ctx.lineWidth = 3;
+    for (const [x, y, a, b] of [
+      [44, 100, 1, 1],
+      [W - 44, 100, -1, 1],
+      [44, 540, 1, -1],
+      [W - 44, 540, -1, -1],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(x + 34 * a, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + 34 * b);
+      ctx.stroke();
+    }
+  }
+  // The old security monitor everything plays on.
+  function monitor() {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.roundRect(20, 18, W - 40, H - 36, 34);
+    ctx.fillStyle = '#241433';
+    ctx.fill('evenodd');
+    ctx.strokeStyle = '#4a3560';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(19, 17, W - 38, H - 34, 35);
+    ctx.stroke();
+    const g = ctx.createLinearGradient(0, 0, 520, 420);
+    g.addColorStop(0, 'rgba(255,255,255,.13)');
+    g.addColorStop(0.5, 'rgba(255,255,255,.03)');
+    g.addColorStop(0.51, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(20, 18, W - 40, H - 36, 34);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Tearing picture while the tape winds back.
+  function rewind() {
+    for (let i = 0; i < 9; i++) {
+      const y = (Math.sin(i * 7.3 + Math.floor(T * 30)) * 0.5 + 0.5) * 640,
+        h = 10 + ((i * 37) % 46);
+      ctx.drawImage(tapeCanvas, 0, y / 2, 640, h / 2, Math.sin(T * 70 + i * 3) * 70, y, W, h);
+      ctx.fillStyle = `rgba(234,255,240,${0.08 + (i % 3) * 0.05})`;
+      ctx.fillRect(0, y, W, h * 0.4);
+    }
+    for (const x of [560, 640])
+      poly(
+        ctx,
+        [
+          [x, 360],
+          [x + 70, 312],
+          [x + 70, 408],
+        ],
+        '#eafff0',
+      );
   }
   function aim(x, y, z) {
     const vw = W / z,
       vh = H / z;
     return { z, vx: Math.max(0, Math.min(W - vw, x - vw / 2)), vy: Math.max(0, Math.min(H - vh, y - vh / 2)) };
   }
-  // The freeze frame: ring the thing in colour and say what happened.
-  function drawCaught(cam, spot, kind, k, line, facts, good) {
+  // The freeze frame: ring the thing in colour and say what happened. `u` is seconds since the freeze.
+  function drawCaught(cam, spot, kind, u, line, facts, good) {
     const px = (spot[0] - cam.vx) * cam.z,
-      py = (spot[1] - cam.vy) * cam.z;
-    oval(ctx, px, py, 56 * k, 48 * k, 'rgba(255,250,240,.88)');
-    item(ctx, kind, px, py, cam.z * 1.15);
-    ctx.strokeStyle = '#ff3b30';
-    ctx.lineWidth = 7;
+      py = (spot[1] - cam.vy) * cam.z,
+      k = Math.min(1, u * 6);
+    const g = ctx.createRadialGradient(px, py, 70, px, py, 520);
+    g.addColorStop(0, 'rgba(15,5,25,0)');
+    g.addColorStop(1, `rgba(15,5,25,${0.62 * k})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    Art.glow(ctx, px, py, 120 * k, good ? 'rgba(150,255,180,.75)' : 'rgba(255,230,140,.8)');
+    item(ctx, kind, px, py, cam.z * (1.1 + Math.max(0, 0.7 - u * 4)));
+    // a hurried marker ring, drawn twice round
+    ctx.strokeStyle = good ? '#5be08a' : '#ff3b4e';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.ellipse(px, py, 62 + (1 - k) * 160, 54 + (1 - k) * 140, -0.15, 0, 6.283 * k);
+    for (let i = 0; i <= 70 * k; i++) {
+      const a = i * 0.17 - 1.9,
+        q = 1 + i * 0.0022;
+      ctx.lineTo(px + Math.cos(a) * 80 * q, py + Math.sin(a) * 66 * q + Math.sin(i * 0.5) * 1.5);
+    }
     ctx.stroke();
-    ctx.fillStyle = 'rgba(20,10,30,.9)';
-    ctx.fillRect(0, 560, W, 160);
-    text(ctx, line, 640, 610, 48, good ? '#b9f5c6' : '#fff', { max: 1200 });
-    text(ctx, facts, 640, 668, 28, C.marigold, { w: 600, max: 1200 });
+    ctx.fillStyle = 'rgba(28,12,44,.94)';
+    ctx.fillRect(0, 556, W, 164);
+    ctx.fillStyle = good ? '#5be08a' : C.pink;
+    ctx.fillRect(0, 552, W, 6);
+    text(ctx, line, 640, 606, 48, good ? '#b9f5c6' : '#fff', { max: 1160 });
+    text(ctx, facts, 640, 660, 28, C.marigold, { w: 600, max: 1160 });
+    if (u > 0.22) {
+      const pop = 1 + Math.max(0, 0.42 - u) * 5;
+      sign(good ? 'Caught!' : 'Oops!', px > 760 ? 250 : 1020, 190, 116 * pop, good ? '#5be08a' : '#ff6f9f', {
+        tilt: -0.1,
+      });
+    }
+    if (u < 0.09) {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.fillRect(0, 0, W, H);
+    }
   }
+  function pointer(x, y, tag) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.7, 1.7);
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    poly(
+      ctx,
+      [
+        [0, 0],
+        [0, 20],
+        [5, 15.5],
+        [8.5, 23],
+        [12, 21.5],
+        [8.7, 14],
+        [15, 14],
+      ],
+      '#fff',
+    );
+    ctx.stroke();
+    ctx.restore();
+    if (!tag) return;
+    plate(x + 32, y + 16, 124, 30, 9, '#fff');
+    text(ctx, 'Your cursor', x + 94, y + 31, 19, C.ink);
+  }
+  const BACK = 0.5; // seconds of rewinding before a clip plays
   function drawTape() {
     const s = tapeState,
       d = s.clips[s.i];
     if (!d) return;
-    const ft = Math.min(s.t, CLIP),
-      f = day.tape[Math.max(0, Math.min(day.tape.length - 1, Math.round(d.frame - 32 + ft * 20 * 0.86)))],
+    const back = s.t < BACK,
+      ft = Math.max(0, Math.min(s.t, CLIP) - BACK),
+      at = back ? d.frame + 40 - (s.t / BACK) * 72 : d.frame - 32 + ft * 17,
+      idx = Math.max(0, Math.min(day.tape.length - 1, Math.round(at))),
+      f = day.tape[idx],
       head = d.spot === 'head',
       sp = head ? [d.x, d.y - 128] : SPOTS[d.spot].put,
+      u = s.t - CLIP,
+      punch = s.frozen ? Math.min(1, u * 7) : 0,
+      tx = head ? d.x : (sp[0] + d.x) / 2,
+      ty = head ? d.y - 60 : (sp[1] + d.y - 10) / 2,
       cam = aim(
-        head ? d.x : (sp[0] + d.x) / 2,
-        head ? d.y - 60 : (sp[1] + d.y - 10) / 2,
-        1 + Math.min(1, ft / 2) * 0.9,
-      );
+        tx + (sp[0] - tx) * punch * 0.6,
+        ty + (sp[1] - ty) * punch * 0.3 + punch * 30,
+        1 + Math.min(1, ft / 2) * 0.8 + punch * 0.5,
+      ),
+      place = (q) => [(q.x - cam.vx) * cam.z, (q.y - cam.vy) * cam.z];
+    ctx.save();
+    if (s.frozen && u < 0.35)
+      ctx.translate(Math.sin(u * 130) * 14 * (0.35 - u) * 3, Math.cos(u * 110) * 12 * (0.35 - u) * 3);
     drawFootage(f, cam, day.plan.can.bowl, day.name, s.frozen);
+    if (back) rewind();
+    // Not just the character: this is where the player was pointing.
+    if (!back && d.focus && !d.said) {
+      for (let i = Math.max(0, idx - 34); i < idx; i += 2) {
+        const q = day.tape[i].focus;
+        if (q) oval(ctx, ...place(q), 3.5, 3.5, `rgba(255,226,122,${0.2 + 0.7 * (1 - (idx - i) / 34)})`);
+      }
+      if (!s.frozen && f.focus) pointer(...place(f.focus));
+    }
     if (s.frozen) {
       const name = ITEMS[d.item].name,
-        many = ['keys', 'buds', 'specs'].includes(d.item),
+        many = MANY.includes(d.item),
         secs = Math.round(d.sight),
         line = d.said
           ? `${cap(name)} ${WHERE[d.spot]}. This time you noticed.`
           : day.moved[d.item]
-            ? `Oops. You moved your ${name}. Now ${many ? 'they’re' : 'it’s'} ${WHERE[d.spot]}.`
-            : `Oops. You put your ${name} ${WHERE[d.spot]}.`,
+            ? `You moved your ${name}. Now ${many ? 'they’re' : 'it’s'} ${WHERE[d.spot]}.`
+            : `You put your ${name} ${WHERE[d.spot]}.`,
         doing = `You were ${CHORES[d.chore].doing}.`,
-        sat =
-          secs >= 3
-            ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${d.passed && !head ? `, and you walked past ${many ? 'them' : 'it'} ${d.passed === 1 ? 'once' : `${d.passed} times`}` : ''}.`
-            : '';
-      drawCaught(cam, sp, d.item, Math.min(1, (s.t - CLIP) * 6), line, d.said ? doing : doing + sat, d.said);
+        times = d.passed === 1 ? 'once' : `${d.passed} times`,
+        passed = d.passed && !head ? `, and you walked past ${many ? 'them' : 'it'} ${times}` : '',
+        sat = secs >= 3 ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${passed}.` : '';
+      drawCaught(cam, sp, d.item, u, line, d.said ? doing : doing + sat, d.said);
       if (d.focus && !d.said) {
-        // Not just the character: this is where the player was pointing.
-        const mx = Math.max(30, Math.min(W - 190, (d.focus.x - cam.vx) * cam.z)),
-          my = Math.max(80, Math.min(510, (d.focus.y - cam.vy) * cam.z));
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.scale(1.7, 1.7);
-        ctx.strokeStyle = C.ink;
-        ctx.lineWidth = 2.5;
-        ctx.lineJoin = 'round';
-        poly(
-          ctx,
-          [
-            [0, 0],
-            [0, 20],
-            [5, 15.5],
-            [8.5, 23],
-            [12, 21.5],
-            [8.7, 14],
-            [15, 14],
-          ],
-          '#fff',
-        );
-        ctx.stroke();
-        ctx.restore();
-        rr(ctx, mx + 30, my + 14, 126, 32, 9, '#fff');
-        text(ctx, 'Your cursor', mx + 93, my + 30, 19, C.ink);
+        const [x, y] = place(d.focus);
+        pointer(Math.max(50, Math.min(W - 220, x)), Math.max(110, Math.min(490, y)), true);
       }
-    } else text(ctx, 'Click to skip', 1250, 690, 18, '#eafff0', { align: 'right', w: 600 });
-    buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => (s.frozen || s.t > 0.4) && nextClip() });
+    } else if (!back) text(ctx, 'Click to skip', 1230, 676, 18, '#eafff0', { align: 'right', w: 600 });
+    ctx.restore();
+    monitor();
+    buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => (s.frozen || s.t > 0.6) && nextClip() });
   }
 
   // ---------- opening: the whole joke in twelve seconds ----------
@@ -1381,7 +1578,15 @@
       const cam = aim(560, 300, 1.25);
       ctx.scale(cam.z, cam.z);
       ctx.translate(-cam.vx, -cam.vy);
-      Art.scene(ctx, { t: T, player: f, placed: lost ? [] : f.placed, alerts: f.alerts, clock: f.clock });
+      Art.scene(ctx, {
+        t: T,
+        player: f,
+        placed: lost ? [] : f.placed,
+        alerts: f.alerts,
+        clock: f.clock,
+        mess: 2,
+        tense: lost ? 0.7 : 0,
+      });
       if (f.alerts.length) {
         bubble(252, 0 + Math.max(4, cam.vy + 4), 212, 40, '#fff', 344);
         text(ctx, 'Fridge is beeping!', 358, Math.max(4, cam.vy + 4) + 20, 21);
@@ -1395,9 +1600,13 @@
       ctx.restore();
       if (t > CAB_AT && t < 6.6) {
         const x = Math.min(0, -1280 + (t - CAB_AT) * 5200);
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(x, 492, W, 146);
         ctx.fillStyle = C.marigold;
         ctx.fillRect(x, 500, W, 130);
-        text(ctx, 'Your cab is here!', x + 640, 566, 70);
+        sign('Your cab is here!', x + 640, 562, 76, '#fff');
+        cabIcon(x + 230, 578, 1.3);
+        cabIcon(x + 1050, 578, 1.3);
       } else {
         const line =
           t < 2.4
@@ -1415,83 +1624,90 @@
     } else {
       const u = t - TAPE_AT,
         frozen = u > 2.5,
-        f = introFrame(Math.min(3.6, 1.7 + u * 0.76)),
-        cam = aim(340, 210, 1 + Math.min(1, u / 2) * 0.9);
+        v = u - 2.5,
+        punch = frozen ? Math.min(1, v * 7) : 0,
+        f = introFrame(u < 0.5 ? 4.8 - u * 6 : Math.min(3.6, 1.8 + (u - 0.5) * 0.9)),
+        cam = aim(340 + punch * 10, 210 + punch * 20, 1 + Math.min(1, u / 2) * 0.8 + punch * 0.5);
+      ctx.save();
+      if (frozen && v < 0.35) ctx.translate(Math.sin(v * 130) * 14 * (0.35 - v) * 3, 0);
       drawFootage(f, cam, false, 'Monday', frozen);
+      if (u < 0.5) rewind();
       if (frozen)
         drawCaught(
           cam,
           SPOTS.fridge.put,
           'keys',
-          Math.min(1, (u - 2.5) * 6),
-          'Oops. You put your keys in the fridge.',
-          u < 4 ? 'You didn’t forget. You never noticed.' : 'Now it’s your turn. Don’t lose everything.',
+          v,
+          'You put your keys in the fridge.',
+          u < 4.2 ? 'You didn’t forget. You never noticed.' : 'Now it’s your turn. Try not to lose everything.',
         );
+      ctx.restore();
+      monitor();
     }
     if (t < TAPE_AT + 2.5)
-      text(ctx, 'Click to skip', 1250, 700, 18, t < TAPE_AT ? C.ink : '#eafff0', { align: 'right', w: 600 });
+      text(ctx, 'Click to skip', 1230, 676, 18, t < TAPE_AT ? C.ink : '#eafff0', { align: 'right', w: 600 });
     buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => modeT > 0.4 && endIntro() });
   }
+  // The day's evidence, pinned to a board.
   function drawResult() {
-    world({ bowlOn: day.plan.can.bowl, player: null });
-    veil(0.5);
-    rr(ctx, 146, 58, 1000, 612, 26, 'rgba(30,10,40,.35)');
-    rr(ctx, 140, 50, 1000, 612, 26, C.paper);
-    rr(ctx, 140, 50, 1000, 70, [26, 26, 0, 0], day.caught ? '#35b85c' : C.coral);
-    text(ctx, `${day.name}: ${day.caught ? 'caught the cab' : 'missed the cab'}`, 172, 86, 32, '#fff', {
-      align: 'left',
-    });
-    text(ctx, `${day.score} points`, 1108, 86, 28, '#fff', { align: 'right' });
-    const lines = day.insight.head.split(/ (?=Today,)/).flatMap((l) => wrap(ctx, l, 900, 38, 800));
-    lines.forEach((l, i) => text(ctx, l, 640, 170 + i * 44, 38));
-    const y0 = 170 + lines.length * 44;
-    day.insight.facts.slice(0, 2).forEach((l, i) => text(ctx, l, 640, y0 + 2 + i * 30, 22, '#54446a', { w: 600 }));
-    const its = day.plan.items,
-      w = Math.min(230, 920 / its.length),
-      y = 350;
-    its.forEach((k, i) => {
-      const x = 640 + (i - (its.length - 1) / 2) * w,
-        d = day.drops.find((q) => q.item === k),
-        got = day.got[k],
-        bg = !got ? '#ffd9d3' : d && !d.said ? '#ffedb0' : '#d2f3d9';
-      rr(ctx, x - w / 2 + 7, y, w - 14, 176, 16, bg);
-      item(ctx, k, x, y + 44, 1.7);
-      wrap(
+    world({ bowlOn: day.plan.can.bowl, player: null, tense: 0 });
+    veil(0.62);
+    plate(96, 40, 1088, 628, 20, '#8e4a28');
+    rr(ctx, 114, 58, 1052, 592, 8, '#d99a5f');
+    for (let i = 0; i < 260; i++)
+      oval(
         ctx,
-        cap(
-          got === 'bowl'
-            ? 'in the bowl'
-            : d
-              ? WHERE[d.spot]
-              : got === 'hand'
-                ? 'never left your hand'
-                : 'left where it was',
-        ),
-        w - 34,
-        20,
-        800,
-      ).forEach((l, j) => text(ctx, l, x, y + 94 + j * 23, 20));
-      text(
-        ctx,
-        !got
-          ? 'Still lost'
-          : got === 'bowl'
-            ? 'Safe'
-            : got === 'hand'
-              ? 'Safe'
-              : d && d.said
-                ? 'Noticed, found'
-                : 'Found',
-        x,
-        y + 152,
-        19,
-        !got ? '#b3271c' : '#54446a',
-        { w: 600 },
+        118 + ((i * 197.3) % 1044),
+        62 + ((i * 89.7) % 584),
+        2.2,
+        1.6,
+        i % 2 ? 'rgba(120,60,30,.28)' : 'rgba(255,225,170,.35)',
       );
+    const lines = day.insight.head.split(/ (?=Today,)/).flatMap((l) => wrap(ctx, l, 860, 38, 800)),
+      facts = day.insight.facts.slice(0, 2),
+      h = 78 + lines.length * 44 + facts.length * 28;
+    ctx.save();
+    ctx.translate(640, 76);
+    ctx.rotate(-0.008);
+    rr(ctx, -476, 6, 960, h, 4, 'rgba(60,20,30,.35)');
+    rr(ctx, -480, 0, 960, h, 4, C.paper);
+    rr(ctx, -458, 16, 330, 40, 9, day.caught ? '#35b85c' : C.coral);
+    text(ctx, `${day.name}: ${day.caught ? 'caught the cab' : 'missed the cab'}`, -293, 36, 22, '#fff', { max: 310 });
+    text(ctx, `${day.score} points`, 456, 36, 24, C.ink, { align: 'right' });
+    lines.forEach((l, i) => text(ctx, l, 0, 92 + i * 44, 38));
+    facts.forEach((l, i) => text(ctx, l, 0, 88 + lines.length * 44 + i * 28, 21, '#54446a', { w: 600 }));
+    ctx.restore();
+    const its = day.plan.items,
+      w = Math.min(212, 1000 / its.length),
+      top = 90 + h;
+    its.forEach((k, i) => {
+      const d = day.drops.find((q) => q.item === k),
+        got = day.got[k];
+      let look = ['#ffcf5a', 'You didn’t notice'];
+      if (!got) look = ['#ff8f86', 'Still lost'];
+      else if (got === 'bowl' || got === 'hand') look = ['#8fdca6', 'Safe'];
+      else if (d && d.said) look = ['#8fdca6', 'You noticed'];
+      let where = 'left where it was';
+      if (got === 'bowl') where = 'in the bowl';
+      else if (d) where = WHERE[d.spot];
+      else if (got === 'hand') where = 'never left your hand';
+      ctx.save();
+      ctx.translate(640 + (i - (its.length - 1) / 2) * w, top + 118);
+      ctx.rotate([-0.035, 0.025, -0.015, 0.04, -0.03][i]);
+      rr(ctx, -w / 2 + 11, -100, w - 14, 220, 4, 'rgba(60,20,30,.4)');
+      rr(ctx, -w / 2 + 7, -106, w - 14, 220, 4, '#fff');
+      rr(ctx, -w / 2 + 17, -96, w - 34, 104, 3, look[0]);
+      item(ctx, k, 0, -44, 1.75);
+      wrap(ctx, cap(where), w - 28, 19, 800).forEach((l, j) => text(ctx, l, 0, 30 + j * 21, 19));
+      text(ctx, look[1], 0, 92, 18, !got ? '#b3271c' : '#54446a', { w: 600 });
+      oval(ctx, 2, -101, 9, 9, 'rgba(60,20,30,.4)');
+      oval(ctx, 0, -105, 9, 9, C.pink);
+      oval(ctx, -3, -108, 3, 3, '#ffc2d4');
+      ctx.restore();
     });
     button(
       500,
-      574,
+      588,
       280,
       62,
       day.plan.n === 3 && !endless
@@ -1569,8 +1785,8 @@
     ctx.fillStyle = '#1ea195';
     for (let i = 0; i < 12; i++) if (i % 2) ctx.fillRect(i * 107, 0, 107, H);
     typeCard(ctx, 56, 48);
-    text(ctx, 'You never forgot where you put them.', 636, 86, 32, '#fff', { align: 'left', max: 560 });
-    text(ctx, 'You never noticed putting them down.', 636, 126, 32, '#ffe27a', { align: 'left', max: 560 });
+    sign('You never forgot where you put them.', 640, 82, 31, '#fff', { align: 'left' });
+    sign('You never noticed putting them down.', 640, 126, 31, '#ffe27a', { align: 'left' });
     const list = history.slice(-3),
       h = 66 + list.length * 58;
     rr(ctx, 636, 164, 588, h, 22, C.paper);

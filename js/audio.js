@@ -99,10 +99,14 @@
       [64, 62, 59, 52].forEach((n, i) => tone(c, o, t + i * 0.2, f(n), 0.32, { type: 'triangle', vol: 0.18 }));
     },
     tape: (c, o, t) => {
+      for (let i = 0; i < 9; i++)
+        tone(c, o, t + i * 0.05, 900 + (i % 3) * 420, 0.05, { type: 'square', vol: 0.035, to: 300 });
       noise(c, o, t, 0.35, { vol: 0.16, freq: 3200, q: 0.4 });
       tone(c, o, t, 90, 0.3, { type: 'sawtooth', vol: 0.05, to: 400 });
     },
     freeze: (c, o, t) => {
+      noise(c, o, t, 0.28, { vol: 0.5, freq: 160, q: 0.6 });
+      tone(c, o, t, 150, 0.35, { vol: 0.5, to: 42 });
       tone(c, o, t, 98, 0.7, { type: 'sawtooth', vol: 0.13 });
       tone(c, o, t, 104, 0.7, { type: 'sawtooth', vol: 0.1 });
     },
