@@ -1,7 +1,8 @@
 // Everything you see is drawn here with canvas shapes. No image files.
 (function (root) {
-  const W = 1280,
+  const W = 1280, // what you see
     H = 720,
+    HOME = 2960, // how wide the whole flat is
     WALL = 236;
   const C = {
     ink: '#2b1a3d',
@@ -21,29 +22,40 @@
   };
   const FONT = '"Baloo 2", "Trebuchet MS", sans-serif';
 
+  // Six rooms side by side. `mid` is where you end up when you jump to one.
+  const ROOMS = [
+    { id: 'hall', name: 'Hall', x: 0, w: 440, mid: [220, 330] },
+    { id: 'kitchen', name: 'Kitchen', x: 440, w: 620, mid: [720, 340] },
+    { id: 'living', name: 'Living room', x: 1060, w: 640, mid: [1380, 340] },
+    { id: 'bedroom', name: 'Bedroom', x: 1700, w: 580, mid: [1930, 340] },
+    { id: 'washroom', name: 'Washroom', x: 2280, w: 320, mid: [2430, 340] },
+    { id: 'balcony', name: 'Balcony', x: 2600, w: 360, mid: [2780, 340] },
+  ];
+  const roomAt = (x) => ROOMS.find((q) => x < q.x + q.w) || ROOMS[5];
+
   // Where you stand, where a put-down item sits, and the clickable box.
   const SPOTS = {
     door: { label: 'Door lock', stand: [96, 266], put: [142, 150], box: [40, 52, 118, 190] },
-    bowl: { label: 'Key bowl', stand: [222, 266], put: [222, 158], box: [172, 140, 104, 100] },
-    fridge: { label: 'Fridge', stand: [300, 266], put: [352, 152], box: [298, 48, 90, 192] },
-    stove: { label: 'Stove', stand: [470, 266], put: [540, 152], box: [398, 110, 200, 130] },
-    washer: { label: 'Washing machine', stand: [656, 266], put: [656, 146], box: [612, 138, 90, 102] },
-    desk: { label: 'Desk', stand: [812, 266], put: [856, 158], box: [728, 120, 170, 120] },
-    pooja: { label: 'Pooja shelf', stand: [926, 266], put: [990, 142], box: [916, 60, 90, 180] },
-    wardrobe: { label: 'Wardrobe', stand: [1078, 266], put: [1078, 170], box: [1022, 44, 114, 196] },
-    plant: { label: 'Tulsi pot', stand: [1146, 284], put: [1212, 188], box: [1158, 110, 88, 140] },
-    table: { label: 'Dining table', stand: [250, 536], put: [330, 418], box: [170, 372, 200, 136] },
-    sofa: { label: 'Sofa', stand: [620, 536], put: [700, 446], box: [520, 398, 240, 112] },
-    iron: { label: 'Ironing board', stand: [906, 664], put: [836, 552], box: [796, 520, 170, 116] },
-    bed: { label: 'Bed', stand: [1110, 604], put: [1140, 470], box: [996, 370, 234, 206] },
-    washroom: { label: 'Washroom sink', stand: [196, 664], put: [140, 588], box: [44, 500, 122, 160] },
+    bowl: { label: 'Key bowl', stand: [312, 266], put: [312, 158], box: [262, 140, 104, 100] },
+    fridge: { label: 'Fridge', stand: [490, 266], put: [542, 152], box: [488, 48, 90, 192] },
+    stove: { label: 'Stove', stand: [682, 266], put: [752, 152], box: [610, 110, 200, 130] },
+    washer: { label: 'Washing machine', stand: [890, 266], put: [890, 146], box: [846, 138, 90, 102] },
+    desk: { label: 'Desk', stand: [1412, 266], put: [1456, 158], box: [1328, 120, 170, 120] },
+    pooja: { label: 'Pooja shelf', stand: [1116, 266], put: [1180, 142], box: [1106, 60, 90, 180] },
+    wardrobe: { label: 'Wardrobe', stand: [1818, 266], put: [1818, 170], box: [1762, 44, 114, 196] },
+    plant: { label: 'Tulsi pot', stand: [2706, 284], put: [2772, 188], box: [2718, 110, 88, 140] },
+    table: { label: 'Dining table', stand: [810, 536], put: [890, 418], box: [730, 372, 200, 136] },
+    sofa: { label: 'Sofa', stand: [1360, 536], put: [1440, 446], box: [1260, 398, 240, 112] },
+    iron: { label: 'Ironing board', stand: [1881, 664], put: [1811, 552], box: [1771, 520, 170, 116] },
+    bed: { label: 'Bed', stand: [2070, 604], put: [2100, 470], box: [1956, 370, 234, 206] },
+    washroom: { label: 'Washroom sink', stand: [2427, 266], put: [2460, 176], box: [2364, 82, 122, 160] },
   };
   const SOLID = [
-    [172, 424, 196, 82],
-    [522, 430, 236, 78],
-    [806, 596, 150, 38],
-    [998, 420, 230, 152],
-    [56, 606, 104, 48],
+    [732, 424, 196, 82],
+    [1262, 430, 236, 78],
+    [1781, 596, 150, 38],
+    [1958, 420, 230, 152],
+    ...ROOMS.slice(1).map((q) => [q.x - 11, 610, 22, 110]),
   ];
 
   function rr(c, x, y, w, h, r, fill) {
@@ -289,69 +301,158 @@
   }
 
   // ---- the flat ----
-  function backdrop(c) {
-    const g = c.createLinearGradient(0, 0, 0, WALL);
-    g.addColorStop(0, '#118a86');
-    g.addColorStop(0.35, '#1fb0a5');
-    g.addColorStop(1, '#2cc0b0');
+  const LOOKS = {
+    hall: {
+      wall: ['#e8902c', '#f7b03e', '#ffc65c'],
+      panel: ['#a5562c', '#8a4320', '#bd6a38'],
+      tile: ['#dca873', '#f3d9ae'],
+    },
+    kitchen: {
+      wall: ['#118a86', '#1fb0a5', '#2cc0b0'],
+      panel: ['#0e6f68', '#0b5d59', '#138078'],
+      tile: ['#8fb7bd', '#f4efe2'],
+    },
+    living: {
+      wall: ['#4350ad', '#5a6ace', '#7383e2'],
+      panel: ['#353f93', '#2c357f', '#4753ab'],
+      tile: ['#dca873', '#f3d9ae'],
+    },
+    bedroom: { wall: ['#d45f86', '#ea82a1', '#f59db5'], panel: ['#a83f68', '#8f3158', '#bf517b'] },
+    washroom: { wall: ['#7cc9dc', '#97dcea', '#b4ebf4'], tile: ['#7cc6d8', '#dff6fa'] },
+    balcony: { tile: ['#c9a58a', '#e2c6a8'] },
+  };
+  function wallOf(c, q) {
+    const look = LOOKS[q.id],
+      g = c.createLinearGradient(0, 0, 0, WALL);
+    look.wall.forEach((col, i) => g.addColorStop([0, 0.35, 1][i], col));
     c.fillStyle = g;
-    c.fillRect(0, 0, W, WALL);
+    c.fillRect(q.x, 0, q.w, WALL);
+    if (q.id === 'washroom') {
+      c.strokeStyle = 'rgba(255,255,255,.55)';
+      c.lineWidth = 2;
+      c.beginPath();
+      for (let y = 4; y < WALL; y += 29) (c.moveTo(q.x, y), c.lineTo(q.x + q.w, y));
+      for (let x = 14; x < q.w; x += 32) (c.moveTo(q.x + x, 0), c.lineTo(q.x + x, WALL));
+      c.stroke();
+      for (let i = 0; i < 10; i++) rr(c, q.x + 15 + i * 32, 121, 30, 27, 1, i % 2 ? '#2f8fb5' : '#ffcf5a');
+      return;
+    }
     // block-print wallpaper
-    for (let q = 0; q < 34; q++)
+    for (let n = 0; n < q.w / 39; n++)
       for (let r = 0; r < 5; r++) {
-        const x = 14 + q * 39 + (r % 2) * 19,
+        const x = q.x + 18 + n * 39 + (r % 2) * 19,
           y = 18 + r * 38;
         for (let i = 0; i < 4; i++)
-          oval(c, x + Math.cos(i * 1.571) * 5, y + Math.sin(i * 1.571) * 5, 3.4, 3.4, 'rgba(255,240,190,.13)');
-        oval(c, x, y, 2, 2, 'rgba(255,200,80,.3)');
+          oval(c, x + Math.cos(i * 1.571) * 5, y + Math.sin(i * 1.571) * 5, 3.4, 3.4, 'rgba(255,240,190,.15)');
+        oval(c, x, y, 2, 2, 'rgba(255,225,120,.35)');
       }
     // panelling
-    c.fillStyle = '#0e6f68';
-    c.fillRect(0, 184, W, 52);
-    for (let q = 0; q < 23; q++) {
-      rr(c, 6 + q * 56, 194, 46, 32, 4, '#0b5d59');
-      rr(c, 8 + q * 56, 196, 44, 30, 4, '#138078');
+    c.fillStyle = look.panel[0];
+    c.fillRect(q.x, 184, q.w, 52);
+    const n = Math.round(q.w / 56),
+      pw = q.w / n;
+    for (let i = 0; i < n; i++) {
+      rr(c, q.x + 5 + i * pw, 194, pw - 10, 32, 4, look.panel[1]);
+      rr(c, q.x + 7 + i * pw, 196, pw - 12, 30, 4, look.panel[2]);
     }
     c.fillStyle = '#ffcf5a';
-    c.fillRect(0, 181, W, 4);
+    c.fillRect(q.x, 181, q.w, 4);
     c.fillStyle = C.ink;
-    c.fillRect(0, 185, W, 2);
-    // floor tiles running away from you
-    const depth = H - WALL,
+    c.fillRect(q.x, 185, q.w, 2);
+  }
+  // Morning over the city: old towers, new towers and a clothes line.
+  function skyline(c, q) {
+    const g = c.createLinearGradient(0, 0, 0, WALL);
+    g.addColorStop(0, '#6cc9ee');
+    g.addColorStop(0.7, '#ffe1a6');
+    g.addColorStop(1, '#ffc58a');
+    c.fillStyle = g;
+    c.fillRect(q.x, 0, q.w, WALL);
+    glow(c, q.x + 278, 88, 120, 'rgba(255,246,190,.95)');
+    oval(c, q.x + 278, 88, 24, 24, '#fff6c8');
+    for (const [x, y, k] of [
+      [70, 44, 1],
+      [180, 28, 0.7],
+      [320, 40, 0.8],
+    ])
+      for (const [dx, dy, rx] of [
+        [0, 0, 30],
+        [-22, 5, 18],
+        [22, 4, 20],
+      ])
+        oval(c, q.x + x + dx * k, y + dy * k, rx * k, 10 * k, 'rgba(255,255,255,.85)');
+    [
+      [0, 130, 44, '#c9a7c9'],
+      [40, 104, 34, '#b592c4'],
+      [190, 118, 40, '#c9a7c9'],
+      [232, 142, 52, '#b592c4'],
+      [318, 112, 42, '#c9a7c9'],
+    ].forEach(([x, y, w, col]) => {
+      c.fillStyle = col;
+      c.fillRect(q.x + x, y, w, WALL - y);
+      c.fillStyle = 'rgba(255,240,190,.75)';
+      for (let r = 0; r < 6; r++)
+        for (let n = 0; n < w / 13 - 1; n++)
+          if ((r * 3 + n * 5 + x) % 4) c.fillRect(q.x + x + 7 + n * 13, y + 10 + r * 17, 6, 9);
+    });
+    // the round one in Hitec City
+    rr(c, q.x + 92, 78, 84, 170, [42, 42, 0, 0], '#8e6bb0');
+    for (let r = 0; r < 8; r++) rr(c, q.x + 98, 98 + r * 17, 72, 9, 4, r % 2 ? '#c4b0dd' : '#a98bcb');
+    rr(c, q.x + 120, 128, 28, 110, 3, '#6f4f94');
+    // clothes line
+    c.strokeStyle = C.ink;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(q.x, 64);
+    c.quadraticCurveTo(q.x + 180, 88, q.x + q.w, 60);
+    c.stroke();
+  }
+  function floorOf(c, q) {
+    const look = LOOKS[q.id],
+      depth = H - WALL,
       rows = 9,
       edge = (i) => WALL + depth * ((i / rows) ** 1.28 * 0.86 + (i / rows) * 0.14),
-      across = (i, y) => W / 2 + i * 66 * (0.8 + (0.36 * (y - WALL)) / depth);
-    c.fillStyle = '#efcf9f';
-    c.fillRect(0, WALL, W, depth);
+      size = q.id === 'washroom' ? 40 : 66,
+      half = Math.ceil(q.w / size / 1.4),
+      across = (i, y) => q.x + q.w / 2 + i * size * (0.8 + (0.36 * (y - WALL)) / depth);
+    if (!look.tile) {
+      // bedroom: floorboards
+      const wood = ['#c98550', '#d8965e', '#bf7a47', '#d08d56'];
+      for (let i = 0; i < 12; i++) {
+        const y0 = WALL + depth * (i / 12) ** 1.2,
+          y1 = WALL + depth * ((i + 1) / 12) ** 1.2;
+        let x = q.x - ((i * 97) % 160);
+        for (let n = 0; x < q.x + q.w; n++) {
+          const w = 150 + ((i * 53 + n * 71) % 90);
+          c.fillStyle = wood[(i * 3 + n * 5) % 4];
+          c.fillRect(x, y0, w, y1 - y0);
+          c.fillStyle = 'rgba(100,45,25,.16)';
+          c.fillRect(x + 14, y0 + (y1 - y0) * 0.4, w - 50, 2);
+          c.fillRect(x + 40, y0 + (y1 - y0) * 0.7, w - 80, 2);
+          c.fillStyle = 'rgba(90,35,25,.45)';
+          c.fillRect(x, y0, 2, y1 - y0);
+          x += w;
+        }
+        c.fillRect(q.x, y0, q.w, 2);
+      }
+      return;
+    }
     for (let i = 0; i < rows; i++) {
       const a = edge(i),
         b = edge(i + 1);
-      for (let q = -13; q < 13; q++) {
-        const dark = (i + q) & 1,
-          tone = Math.abs(Math.sin(i * 12.9 + q * 78.2)) * 0.07;
-        poly(
-          c,
-          [
-            [across(q, a), a],
-            [across(q + 1, a), a],
-            [across(q + 1, b), b],
-            [across(q, b), b],
-          ],
-          dark ? '#dca873' : '#f3d9ae',
-        );
-        poly(
-          c,
-          [
-            [across(q, a), a],
-            [across(q + 1, a), a],
-            [across(q + 1, b), b],
-            [across(q, b), b],
-          ],
-          `rgba(120,50,30,${tone})`,
-        );
-        if (dark) {
+      for (let n = -half; n < half; n++) {
+        const dark = (i + n) & 1,
+          cell = [
+            [across(n, a), a],
+            [across(n + 1, a), a],
+            [across(n + 1, b), b],
+            [across(n, b), b],
+          ];
+        poly(c, cell, look.tile[dark ? 0 : 1]);
+        poly(c, cell, `rgba(120,50,30,${Math.abs(Math.sin(i * 12.9 + n * 78.2)) * 0.07})`);
+        if (dark && size > 50) {
           const y = (a + b) / 2,
-            x = across(q + 0.5, y),
+            x = across(n + 0.5, y),
             u = (b - a) * 0.26;
           poly(
             c,
@@ -361,37 +462,50 @@
               [x, y + u],
               [x - u * 1.3, y],
             ],
-            '#c98a55',
+            'rgba(120,50,30,.2)',
           );
-          oval(c, x, y, u * 0.34, u * 0.26, '#f3d9ae');
+          oval(c, x, y, u * 0.34, u * 0.26, look.tile[1]);
         }
       }
     }
     c.strokeStyle = 'rgba(110,50,30,.2)';
     c.lineWidth = 1.5;
     c.beginPath();
-    for (let i = 1; i < rows; i++) {
-      c.moveTo(0, edge(i));
-      c.lineTo(W, edge(i));
-    }
-    for (let q = -13; q <= 13; q++) {
-      c.moveTo(across(q, WALL), WALL);
-      c.lineTo(across(q, H), H);
-    }
+    for (let i = 1; i < rows; i++) (c.moveTo(q.x, edge(i)), c.lineTo(q.x + q.w, edge(i)));
+    for (let n = -half; n <= half; n++) (c.moveTo(across(n, WALL), WALL), c.lineTo(across(n, H), H));
     c.stroke();
-    const f = c.createLinearGradient(0, WALL, 0, WALL + 90);
-    f.addColorStop(0, 'rgba(70,20,60,.5)');
-    f.addColorStop(0.35, 'rgba(70,20,60,.16)');
-    f.addColorStop(1, 'rgba(70,20,60,0)');
-    c.fillStyle = f;
-    c.fillRect(0, WALL, W, 90);
-    // washroom corner
-    rr(c, 20, 552, 214, 150, 6, '#8ed8e8');
-    c.fillStyle = '#b9ecf5';
-    for (let r = 0; r < 5; r++)
-      for (let q = 0; q < 7; q++) if ((r + q) % 2) c.fillRect(24 + q * 30, 556 + r * 29, 28, 27);
-    const flat = (key, x, y, w, h, paint) => stamp(c, bake(key, x, y, w, h, paint, INK, 0.2));
-    flat('rug', 480, 432, 320, 180, (c) => {
+  }
+  function backdrop(c) {
+    for (const q of ROOMS) {
+      c.save();
+      c.beginPath();
+      c.rect(q.x, 0, q.w, H);
+      c.clip();
+      q.id === 'balcony' ? skyline(c, q) : wallOf(c, q);
+      floorOf(c, q);
+      const f = c.createLinearGradient(0, WALL, 0, WALL + 90);
+      f.addColorStop(0, 'rgba(70,20,60,.5)');
+      f.addColorStop(0.35, 'rgba(70,20,60,.16)');
+      f.addColorStop(1, 'rgba(70,20,60,0)');
+      c.fillStyle = f;
+      c.fillRect(q.x, WALL, q.w, 90);
+      // each room is a touch darker along its walls
+      const g = c.createLinearGradient(q.x, 0, q.x + q.w, 0);
+      g.addColorStop(0, 'rgba(50,14,80,.34)');
+      g.addColorStop(0.14, 'rgba(50,14,80,0)');
+      g.addColorStop(0.86, 'rgba(50,14,80,0)');
+      g.addColorStop(1, 'rgba(50,14,80,.34)');
+      c.fillStyle = g;
+      c.fillRect(q.x, 0, q.w, H);
+      c.restore();
+    }
+    const flat = (key, dx, x, y, w, h, paint) => {
+      c.save();
+      c.translate(dx, 0);
+      stamp(c, bake(key, x, y, w, h, paint, INK, 0.2));
+      c.restore();
+    };
+    flat('rug', 740, 480, 432, 320, 180, (c) => {
       rr(c, 488, 440, 304, 166, 18, '#a81745');
       rr(c, 497, 449, 286, 148, 12, '#ffb81c');
       rr(c, 502, 454, 276, 138, 10, '#d92c5f');
@@ -402,132 +516,374 @@
       }
       for (let i = 0; i < 12; i++) rr(c, 494 + i * 26, 600, 4, 10, 2, '#ffcf5a');
     });
-    flat('mat', 56, 248, 82, 36, (c) => {
+    flat('mat', 0, 56, 248, 82, 36, (c) => {
       rr(c, 60, 252, 74, 28, 6, '#7b4bb3');
       rr(c, 66, 257, 62, 18, 4, '#9a69d1');
       text(c, 'namaste', 97, 266, 12, '#ffe27a');
     });
-    flat('fittings', 20, 14, 1250, 228, fittings);
+    flat('rug2', 0, 2360, 262, 134, 60, (c) => {
+      oval(c, 2427, 292, 62, 24, '#2768d8');
+      oval(c, 2427, 291, 50, 17, '#4b8cf5');
+      oval(c, 2427, 290, 34, 10, '#8fd9ff');
+    });
+    for (const f of FITTINGS) flat(...f);
+    // the walls between rooms, cut open so you can see in
+    for (const q of ROOMS.slice(1)) {
+      flat('post ' + q.id, 0, q.x - 13, -8, 26, WALL + 26, (c) => {
+        rr(c, q.x - 11, -6, 22, WALL + 20, 2, '#fff1d6');
+        c.fillStyle = '#e4c79b';
+        c.fillRect(q.x + 4, -6, 7, WALL + 20);
+        c.fillStyle = '#b8683a';
+        c.fillRect(q.x - 11, WALL - 2, 22, 16);
+      });
+      c.fillStyle = 'rgba(70,20,60,.2)';
+      c.fillRect(q.x - 11, WALL + 18, 22, 360);
+      c.fillStyle = 'rgba(255,240,205,.35)';
+      c.fillRect(q.x - 8, WALL + 18, 16, 360);
+    }
   }
 
-  // Doors, windows and frames: painted together, inked together.
-  function fittings(c) {
-    // front door
-    rr(c, 34, 46, 130, 192, 6, '#7c3d20');
-    rr(c, 44, 56, 110, 182, 4, '#d2452f');
-    rr(c, 56, 70, 38, 66, 4, '#b5341f');
-    rr(c, 104, 70, 38, 66, 4, '#b5341f');
-    rr(c, 56, 150, 38, 74, 4, '#b5341f');
-    rr(c, 104, 160, 38, 64, 4, '#b5341f');
-    oval(c, 142, 148, 6, 6, C.marigold);
-    for (let i = 0; i < 13; i++) {
-      const x = 32 + i * 11,
-        y = 44 + Math.sin((i / 12) * Math.PI * 3) ** 2 * 9;
-      oval(c, x, y, 7, 7, i % 2 ? '#ff8a00' : C.marigold);
-      if (i % 3 === 0)
+  // Doors, windows and frames: name, how far along the flat, box, painter.
+  const FITTINGS = [
+    [
+      'front door',
+      0,
+      20,
+      34,
+      156,
+      208,
+      (c) => {
+        rr(c, 34, 46, 130, 192, 6, '#7c3d20');
+        rr(c, 44, 56, 110, 182, 4, '#d2452f');
+        rr(c, 56, 70, 38, 66, 4, '#b5341f');
+        rr(c, 104, 70, 38, 66, 4, '#b5341f');
+        rr(c, 56, 150, 38, 74, 4, '#b5341f');
+        rr(c, 104, 160, 38, 64, 4, '#b5341f');
+        oval(c, 142, 148, 6, 6, C.marigold);
+        for (let i = 0; i < 13; i++) {
+          const x = 32 + i * 11,
+            y = 44 + Math.sin((i / 12) * Math.PI * 3) ** 2 * 9;
+          oval(c, x, y, 7, 7, i % 2 ? '#ff8a00' : C.marigold);
+          if (i % 3 === 0)
+            poly(
+              c,
+              [
+                [x - 5, y + 4],
+                [x + 5, y + 4],
+                [x, y + 20],
+              ],
+              C.leaf,
+            );
+        }
+      },
+    ],
+    [
+      'tiles',
+      212,
+      386,
+      24,
+      226,
+      130,
+      (c) => {
+        c.fillStyle = '#fff3dc';
+        c.fillRect(392, 92, 214, 58);
+        for (let q = 0; q < 9; q++)
+          for (let r = 0; r < 2; r++)
+            if ((q + r) % 2) {
+              c.fillStyle = '#f7c6a0';
+              c.fillRect(392 + q * 24, 92 + r * 29, q === 8 ? 22 : 24, 29);
+            }
+        rr(c, 398, 30, 202, 58, 5, '#ffcf5a');
+        rr(c, 404, 36, 92, 46, 3, '#ffdf8f');
+        rr(c, 502, 36, 92, 46, 3, '#ffdf8f');
+        oval(c, 488, 59, 3, 3, C.woodDark);
+        oval(c, 510, 59, 3, 3, C.woodDark);
+      },
+    ],
+    [
+      'window',
+      600,
+      700,
+      10,
+      226,
+      152,
+      (c) => {
+        rr(c, 722, 24, 182, 132, 8, '#fff');
+        c.save();
+        rr(c, 731, 33, 164, 114, 3);
+        c.clip();
+        const s = c.createLinearGradient(0, 33, 0, 147);
+        s.addColorStop(0, '#7fd3f2');
+        s.addColorStop(1, '#ffe9b8');
+        c.fillStyle = s;
+        c.fillRect(731, 33, 164, 114);
+        oval(c, 756, 58, 13, 13, '#fff4b0');
+        oval(c, 872, 54, 18, 6, '#ffffffcc');
+        oval(c, 858, 58, 14, 5, '#ffffffcc');
+        c.fillStyle = '#c9b7a0';
+        [
+          [731, 118, 26],
+          [752, 126, 20],
+          [866, 112, 30],
+        ].forEach(([x, y, w]) => c.fillRect(x, y, w, 40));
+        const st = '#d08b4f',
+          sd = '#a9652f';
+        c.fillStyle = st;
+        c.fillRect(790, 96, 52, 51);
+        c.fillStyle = sd;
+        c.fillRect(830, 96, 12, 51);
+        c.fillStyle = st;
+        c.fillRect(794, 84, 44, 12);
+        c.fillStyle = '#7d4319';
+        c.beginPath();
+        c.arc(816, 124, 13, Math.PI, 0);
+        c.fillRect(803, 124, 26, 24);
+        c.fill();
+        for (const x of [785, 839]) {
+          c.fillStyle = st;
+          c.fillRect(x, 58, 8, 90);
+          c.fillStyle = sd;
+          c.fillRect(x + 5, 58, 3, 90);
+          c.fillRect(x - 2, 76, 12, 3);
+          c.fillRect(x - 2, 96, 12, 3);
+          oval(c, x + 4, 57, 6, 7, st);
+          c.fillRect(x + 3, 44, 2, 8);
+        }
+        c.restore();
+        c.fillStyle = '#fff';
+        c.fillRect(811, 33, 5, 114);
+        rr(c, 706, 16, 214, 8, 4, C.woodDark);
+      },
+    ],
+    [
+      'calendar',
+      330,
+      622,
+      46,
+      70,
+      84,
+      (c) => {
+        rr(c, 628, 52, 58, 72, 3, '#fff');
+        rr(c, 628, 52, 58, 20, 3, C.pink);
+        c.fillStyle = '#c9c2d2';
+        for (let r = 0; r < 4; r++) for (let q = 0; q < 5; q++) c.fillRect(635 + q * 10, 80 + r * 10, 6, 5);
+        oval(c, 638 + 20, 103, 6, 5, '#ff5a4e88');
+      },
+    ],
+    [
+      'photo',
+      90,
+      174,
+      50,
+      96,
+      72,
+      (c) => {
+        rr(c, 180, 56, 84, 60, 4, C.woodDark);
+        rr(c, 186, 62, 72, 48, 2, '#ffe3a3');
+        oval(c, 208, 82, 8, 9, '#b9744a');
+        oval(c, 208, 77, 9, 7, '#30203a');
+        rr(c, 196, 92, 24, 18, 6, '#8d3fae');
+        oval(c, 236, 85, 8, 9, '#c98255');
+        oval(c, 236, 79, 9, 6, '#30203a');
+        rr(c, 224, 95, 24, 15, 6, C.pink);
+      },
+    ],
+    [
+      'hooks',
+      0,
+      378,
+      60,
+      48,
+      170,
+      (c) => {
+        rr(c, 380, 70, 44, 10, 4, C.woodDark);
+        rr(c, 384, 78, 16, 92, 8, '#7b4bb3');
+        rr(c, 402, 80, 20, 56, 6, '#22915a');
+        rr(c, 405, 100, 14, 18, 3, '#7fe0a8');
+      },
+    ],
+    [
+      'shelf',
+      0,
+      1548,
+      40,
+      126,
+      200,
+      (c) => {
+        rr(c, 1552, 44, 118, 194, 5, '#a5562c');
+        for (let r = 0; r < 4; r++) {
+          rr(c, 1560, 52 + r * 46, 102, 38, 2, '#6b3319');
+          for (let i = 0; i < 6; i++) {
+            const h = 22 + ((r * 7 + i * 5) % 12);
+            rr(
+              c,
+              1564 + i * 11,
+              90 + r * 46 - h,
+              9,
+              h,
+              1,
+              ['#ef2d6d', '#ffb81c', '#2fb0a5', '#fff', '#7b4bb3'][(r + i) % 5],
+            );
+          }
+          if (r % 2) oval(c, 1647, 80 + r * 46, 9, 10, '#d8592f');
+          else rr(c, 1638, 70 + r * 46, 18, 20, 3, '#8fd9ff');
+        }
+      },
+    ],
+    [
+      'bedroom window',
+      0,
+      1946,
+      20,
+      176,
+      132,
+      (c) => {
+        rr(c, 1950, 26, 168, 122, 8, '#fff');
+        const g = c.createLinearGradient(0, 30, 0, 140);
+        g.addColorStop(0, '#7fd3f2');
+        g.addColorStop(1, '#ffe9b8');
+        rr(c, 1958, 34, 152, 106, 3, g);
+        oval(c, 1990, 128, 34, 26, '#3aa04a');
+        oval(c, 2040, 134, 40, 30, '#55b85f');
+        oval(c, 2090, 126, 28, 28, '#3aa04a');
+        c.fillStyle = '#8fdbe8';
+        c.fillRect(1950, 141, 168, 7);
+        c.fillStyle = '#fff';
+        c.fillRect(2031, 34, 6, 106);
+        c.fillRect(1958, 82, 152, 5);
+        for (const [x, d] of [
+          [1948, 1],
+          [2120, -1],
+        ])
+          poly(
+            c,
+            [
+              [x, 22],
+              [x + 34 * d, 22],
+              [x + 14 * d, 148],
+              [x, 148],
+            ],
+            '#ffcf5a',
+          );
+      },
+    ],
+    [
+      'posters',
+      0,
+      2180,
+      36,
+      70,
+      120,
+      (c) => {
+        rr(c, 2184, 40, 60, 78, 3, '#fff');
+        rr(c, 2189, 45, 50, 68, 2, '#4350ad');
+        oval(c, 2214, 74, 17, 17, '#ffcf5a');
         poly(
           c,
           [
-            [x - 5, y + 4],
-            [x + 5, y + 4],
-            [x, y + 20],
+            [2194, 113],
+            [2214, 82],
+            [2234, 113],
           ],
-          C.leaf,
+          '#ef2d6d',
         );
-    }
-    // kitchen wall
-    c.fillStyle = '#fff3dc';
-    c.fillRect(392, 92, 214, 58);
-    for (let q = 0; q < 9; q++)
-      for (let r = 0; r < 2; r++)
-        if ((q + r) % 2) {
-          c.fillStyle = '#f7c6a0';
-          c.fillRect(392 + q * 24, 92 + r * 29, q === 8 ? 22 : 24, 29);
-        }
-    rr(c, 398, 30, 202, 58, 5, '#ffcf5a');
-    rr(c, 404, 36, 92, 46, 3, '#ffdf8f');
-    rr(c, 502, 36, 92, 46, 3, '#ffdf8f');
-    oval(c, 488, 59, 3, 3, C.woodDark);
-    oval(c, 510, 59, 3, 3, C.woodDark);
-    // window with Charminar
-    rr(c, 722, 24, 182, 132, 8, '#fff');
-    c.save();
-    rr(c, 731, 33, 164, 114, 3);
-    c.clip();
-    const s = c.createLinearGradient(0, 33, 0, 147);
-    s.addColorStop(0, '#7fd3f2');
-    s.addColorStop(1, '#ffe9b8');
-    c.fillStyle = s;
-    c.fillRect(731, 33, 164, 114);
-    oval(c, 756, 58, 13, 13, '#fff4b0');
-    oval(c, 872, 54, 18, 6, '#ffffffcc');
-    oval(c, 858, 58, 14, 5, '#ffffffcc');
-    c.fillStyle = '#c9b7a0';
+        rr(c, 2192, 126, 46, 26, 3, '#7fe0d4');
+      },
+    ],
     [
-      [731, 118, 26],
-      [752, 126, 20],
-      [866, 112, 30],
-    ].forEach(([x, y, w]) => c.fillRect(x, y, w, 40));
-    const st = '#d08b4f',
-      sd = '#a9652f';
-    c.fillStyle = st;
-    c.fillRect(790, 96, 52, 51);
-    c.fillStyle = sd;
-    c.fillRect(830, 96, 12, 51);
-    c.fillStyle = st;
-    c.fillRect(794, 84, 44, 12);
-    c.fillStyle = '#7d4319';
-    c.beginPath();
-    c.arc(816, 124, 13, Math.PI, 0);
-    c.fillRect(803, 124, 26, 24);
-    c.fill();
-    for (const x of [785, 839]) {
-      c.fillStyle = st;
-      c.fillRect(x, 58, 8, 90);
-      c.fillStyle = sd;
-      c.fillRect(x + 5, 58, 3, 90);
-      c.fillRect(x - 2, 76, 12, 3);
-      c.fillRect(x - 2, 96, 12, 3);
-      oval(c, x + 4, 57, 6, 7, st);
-      c.fillRect(x + 3, 44, 2, 8);
-    }
-    c.restore();
-    c.fillStyle = '#fff';
-    c.fillRect(811, 33, 5, 114);
-    rr(c, 706, 16, 214, 8, 4, C.woodDark);
-    // calendar and clock
-    rr(c, 628, 52, 58, 72, 3, '#fff');
-    rr(c, 628, 52, 58, 20, 3, C.pink);
-    c.fillStyle = '#c9c2d2';
-    for (let r = 0; r < 4; r++) for (let q = 0; q < 5; q++) c.fillRect(635 + q * 10, 80 + r * 10, 6, 5);
-    oval(c, 638 + 20, 103, 6, 5, '#ff5a4e88');
-    // balcony
-    rr(c, 1146, 26, 116, 212, 6, '#fff');
-    const b = c.createLinearGradient(0, 30, 0, 230);
-    b.addColorStop(0, '#8adaf5');
-    b.addColorStop(1, '#fff2c9');
-    rr(c, 1154, 34, 100, 204, 3, b);
-    c.fillStyle = '#e8a977';
-    c.fillRect(1154, 120, 38, 120);
-    c.fillStyle = '#c4b0dd';
-    c.fillRect(1200, 96, 54, 140);
-    c.fillStyle = '#fff8';
-    for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) c.fillRect(1206 + q * 16, 104 + r * 22, 9, 12);
-    c.fillStyle = '#5b3a7d';
-    c.fillRect(1154, 186, 100, 5);
-    for (let q = 0; q < 8; q++) c.fillRect(1158 + q * 13, 186, 3, 50);
-    c.fillStyle = '#fff';
-    c.fillRect(1200, 34, 7, 204);
-    // photo
-    rr(c, 180, 56, 84, 60, 4, C.woodDark);
-    rr(c, 186, 62, 72, 48, 2, '#ffe3a3');
-    oval(c, 208, 82, 8, 9, '#b9744a');
-    oval(c, 208, 77, 9, 7, '#30203a');
-    rr(c, 196, 92, 24, 18, 6, '#8d3fae');
-    oval(c, 236, 85, 8, 9, '#c98255');
-    oval(c, 236, 79, 9, 6, '#30203a');
-    rr(c, 224, 95, 24, 15, 6, C.pink);
-  }
+      'towel',
+      0,
+      2300,
+      90,
+      54,
+      112,
+      (c) => {
+        rr(c, 2302, 94, 50, 7, 3, '#8b9ab3');
+        rr(c, 2308, 98, 38, 96, 4, C.pink);
+        c.fillStyle = '#fff';
+        c.fillRect(2308, 168, 38, 6);
+        c.fillRect(2308, 178, 38, 3);
+      },
+    ],
+    [
+      'bucket',
+      0,
+      2512,
+      20,
+      74,
+      236,
+      (c) => {
+        rr(c, 2546, 28, 7, 120, 3, '#8b9ab3');
+        rr(c, 2528, 26, 26, 8, 4, '#8b9ab3');
+        poly(
+          c,
+          [
+            [2518, 40],
+            [2544, 40],
+            [2540, 32],
+            [2522, 32],
+          ],
+          '#c3cddd',
+        );
+        rr(c, 2538, 142, 24, 10, 4, '#8b9ab3');
+        poly(
+          c,
+          [
+            [2520, 196],
+            [2578, 196],
+            [2570, 248],
+            [2528, 248],
+          ],
+          '#ef2d6d',
+        );
+        oval(c, 2549, 196, 29, 7, '#8fd9ff');
+        rr(c, 2554, 184, 24, 16, 4, '#2f74ea');
+      },
+    ],
+    [
+      'railing',
+      0,
+      2608,
+      66,
+      356,
+      180,
+      (c) => {
+        rr(c, 2612, 176, 352, 9, 4, '#5b3a7d');
+        for (let i = 0; i < 20; i++) rr(c, 2618 + i * 18, 184, 5, 50, 1, '#5b3a7d');
+        rr(c, 2612, 230, 352, 10, 2, '#7b4bb3');
+        poly(
+          c,
+          [
+            [2632, 72],
+            [2690, 77],
+            [2686, 146],
+            [2636, 140],
+          ],
+          '#ef2d6d',
+        );
+        poly(
+          c,
+          [
+            [2826, 74],
+            [2868, 71],
+            [2872, 130],
+            [2828, 132],
+          ],
+          '#ffcf5a',
+        );
+        poly(
+          c,
+          [
+            [2886, 70],
+            [2932, 67],
+            [2930, 116],
+            [2890, 118],
+          ],
+          '#7fe0d4',
+        );
+      },
+    ],
+  ];
 
   // Each piece: base line for depth sorting, and a painter.
   const FURNITURE = [
@@ -958,6 +1314,7 @@
       back = p.dir === 'up';
     c.save();
     c.translate(x, y);
+    c.rotate(p.lean || 0);
     c.scale(1.22, 1.22);
     shadow(c, 0, 2, 26, 8);
     // legs in checked pyjamas
@@ -1066,6 +1423,16 @@
     [990, 366, 248, 212],
     [42, 490, 130, 170],
   ];
+  // How far each piece moves from where it was painted, [across, down].
+  const PLACE = [90, 90, 190, 212, 234, 600, 190, 740, 1560, 560, 740, 975, 960, [2320, -412]].map((q) =>
+    Array.isArray(q) ? q : [q, 0],
+  );
+  function shifted(c, i, paint) {
+    c.save();
+    c.translate(...PLACE[i]);
+    paint();
+    c.restore();
+  }
   function furniture(c, i, st) {
     const has = (spot) => (st.alerts || []).filter((a) => a.spot === spot),
       open = i === 2 && (st.placed.some((p) => p.spot === 'fridge') || has('fridge').length > 0),
@@ -1104,43 +1471,51 @@
   // The parts that move: drum, flame, steam, running tap.
   function moving(c, st) {
     const has = (spot) => (st.alerts || []).some((a) => a.spot === spot);
-    c.save();
-    c.beginPath();
-    c.arc(654, 202, 22, 0, 7);
-    c.clip();
-    oval(c, 654, 202, 22, 22, '#4db7e8');
-    const a = st.t * 2;
-    oval(c, 654 + Math.cos(a) * 9, 206 + Math.sin(a) * 9, 11, 7, C.pink, a);
-    oval(c, 654 - Math.cos(a) * 9, 206 - Math.sin(a) * 9, 10, 6, C.marigold, a);
-    oval(c, 646, 192, 7, 4, 'rgba(255,255,255,.5)', -0.6);
-    c.restore();
-    if (!has('pooja')) {
-      const f = Math.sin(st.t * 9) * 1.5 + Math.sin(st.t * 23);
-      glow(c, 962, 132, 62 + f * 3, 'rgba(255,200,80,.6)');
-      oval(c, 962, 133 - f * 0.3, 5, 10 + f, '#ffd84a');
-      oval(c, 962, 137, 2.6, 5, '#ff7a1a');
-    }
-    const boil = has('stove');
-    for (let i = 0; i < (boil ? 9 : 4); i++) {
-      const q = (st.t * (boil ? 0.9 : 0.4) + i * 0.27) % 1;
-      oval(
-        c,
-        434 + Math.sin(q * 7 + i * 2) * (5 + q * 8),
-        108 - q * (boil ? 62 : 44),
-        5 + q * 11,
-        4 + q * 9,
-        `rgba(255,255,255,${(boil ? 0.8 : 0.34) * (1 - q)})`,
-      );
-    }
-    if (boil)
-      for (let i = 0; i < 6; i++) oval(c, 420 + i * 6.5, 113 + Math.sin(st.t * 14 + i * 2) * 2.5, 6, 6, '#fffdf5');
-    if (has('washroom')) {
-      rr(c, 98, 588, 6, 8, 2, '#4db7e8');
-      for (let i = 0; i < 7; i++) {
-        const p = (st.t * 1.8 + i / 7) % 1;
-        oval(c, 101 + (i - 3) * 13 * p, 590 - Math.sin(p * 3.1) * 20, 3, 4, '#4db7e8');
+    shifted(c, 4, () => {
+      c.save();
+      c.beginPath();
+      c.arc(654, 202, 22, 0, 7);
+      c.clip();
+      oval(c, 654, 202, 22, 22, '#4db7e8');
+      const a = st.t * 2;
+      oval(c, 654 + Math.cos(a) * 9, 206 + Math.sin(a) * 9, 11, 7, C.pink, a);
+      oval(c, 654 - Math.cos(a) * 9, 206 - Math.sin(a) * 9, 10, 6, C.marigold, a);
+      oval(c, 646, 192, 7, 4, 'rgba(255,255,255,.5)', -0.6);
+      c.restore();
+    });
+    shifted(c, 6, () => {
+      if (!has('pooja')) {
+        const f = Math.sin(st.t * 9) * 1.5 + Math.sin(st.t * 23);
+        glow(c, 962, 132, 62 + f * 3, 'rgba(255,200,80,.6)');
+        oval(c, 962, 133 - f * 0.3, 5, 10 + f, '#ffd84a');
+        oval(c, 962, 137, 2.6, 5, '#ff7a1a');
       }
-    }
+    });
+    shifted(c, 3, () => {
+      const boil = has('stove');
+      for (let i = 0; i < (boil ? 9 : 4); i++) {
+        const q = (st.t * (boil ? 0.9 : 0.4) + i * 0.27) % 1;
+        oval(
+          c,
+          434 + Math.sin(q * 7 + i * 2) * (5 + q * 8),
+          108 - q * (boil ? 62 : 44),
+          5 + q * 11,
+          4 + q * 9,
+          `rgba(255,255,255,${(boil ? 0.8 : 0.34) * (1 - q)})`,
+        );
+      }
+      if (boil)
+        for (let i = 0; i < 6; i++) oval(c, 420 + i * 6.5, 113 + Math.sin(st.t * 14 + i * 2) * 2.5, 6, 6, '#fffdf5');
+    });
+    shifted(c, 13, () => {
+      if (has('washroom')) {
+        rr(c, 98, 588, 6, 8, 2, '#4db7e8');
+        for (let i = 0; i < 7; i++) {
+          const p = (st.t * 1.8 + i / 7) % 1;
+          oval(c, 101 + (i - 3) * 13 * p, 590 - Math.sin(p * 3.1) * 20, 3, 4, '#4db7e8');
+        }
+      }
+    });
   }
   function curtains(c, t) {
     const sway = Math.sin(t * 1.1) * 7,
@@ -1164,22 +1539,29 @@
         c.fillStyle = C.marigold;
         for (let i = 0; i < 4; i++) oval(c, x + 6 * dir + sway * (0.25 + i * 0.2), 50 + i * 27, 3, 3, '#ffe27a');
       };
+    c.save();
+    c.translate(600, 0);
     cloth(714, 1);
     cloth(912, -1);
     rr(c, 700, 13, 226, 11, 5, C.ink);
     rr(c, 703, 15, 220, 6, 3, '#d98a55');
+    c.restore();
   }
 
   // A flat that gets messier as the morning goes on. st.mess counts finished chores.
   const MESS = [
-    [430, 345, 'shirt', C.pink],
-    [905, 470, 'paper'],
-    [420, 610, 'slipper', '#2768d8'],
-    [690, 340, 'sock', C.marigold],
-    [950, 335, 'shirt', '#7b4bb3'],
-    [330, 655, 'paper'],
-    [700, 665, 'slipper', C.pink],
-    [1180, 330, 'sock', C.coral],
+    [1000, 350, 'shirt', C.pink],
+    [1620, 430, 'paper'],
+    [190, 430, 'slipper', '#2768d8'],
+    [2050, 332, 'shirt', '#7b4bb3'],
+    [1130, 560, 'sock', C.marigold],
+    [620, 610, 'paper'],
+    [2470, 440, 'slipper', C.pink],
+    [1780, 440, 'sock', C.coral],
+    [330, 620, 'paper'],
+    [2830, 480, 'shirt', C.marigold],
+    [1570, 650, 'slipper', '#22915a'],
+    [2380, 620, 'sock', C.pink],
   ];
   function clutter(c, n) {
     MESS.slice(0, n).forEach(([x, y, kind, col], i) => {
@@ -1241,7 +1623,7 @@
   let sun, edgeDark;
   function light(c, st) {
     if (!sun) {
-      sun = canvasOf(W / 2, H / 2);
+      sun = canvasOf(HOME / 2, H / 2);
       let k = sun.getContext('2d');
       k.scale(0.5, 0.5);
       const beam = (pts, x0, y0, x1, y1, a) => {
@@ -1251,45 +1633,27 @@
         poly(k, pts, g);
       };
       k.filter = 'blur(5px)';
-      beam(
-        [
-          [735, 60],
-          [808, 60],
-          [560, 640],
-          [360, 640],
-        ],
-        780,
-        60,
-        480,
-        620,
-        0.5,
-      );
-      beam(
-        [
-          [818, 60],
-          [892, 60],
-          [770, 640],
-          [585, 640],
-        ],
-        860,
-        60,
-        680,
-        620,
-        0.5,
-      );
-      beam(
-        [
-          [1156, 50],
-          [1252, 50],
-          [1130, 690],
-          [880, 690],
-        ],
-        1200,
-        50,
-        1010,
-        690,
-        0.42,
-      );
+      // left edge at the window, right edge, how far left it lands, strength
+      for (const [a, b, slide, power] of [
+        [1335, 1408, 330, 0.5],
+        [1418, 1492, 220, 0.5],
+        [1962, 2030, 200, 0.42],
+        [2040, 2108, 110, 0.42],
+        [2620, 2950, 180, 0.4],
+      ])
+        beam(
+          [
+            [a, 60],
+            [b, 60],
+            [b - slide + 90, 650],
+            [a - slide - 60, 650],
+          ],
+          a,
+          60,
+          a - slide,
+          640,
+          power,
+        );
       k.filter = 'none';
       edgeDark = canvasOf(W / 2, H / 2);
       k = edgeDark.getContext('2d');
@@ -1300,24 +1664,25 @@
       k.fillStyle = g;
       k.fillRect(0, 0, W / 2, H / 2);
     }
-    c.drawImage(edgeDark, 0, 0, W, H);
+    const [vx, vy, vw, vh] = st.view;
+    c.drawImage(edgeDark, vx, vy, vw, vh);
     c.save();
     c.globalCompositeOperation = 'screen';
     c.globalAlpha = 0.82 + Math.sin(st.t * 0.7) * 0.1;
-    c.drawImage(sun, 0, 0, W, H);
+    c.drawImage(sun, vx / 2, vy / 2, vw / 2, vh / 2, vx, vy, vw, vh);
     c.restore();
     for (let i = 0; i < 26; i++) {
       const q = (st.t * (0.018 + (i % 5) * 0.004) + i * 0.137) % 1,
-        x = 840 - q * 330 + Math.sin(st.t * 0.6 + i * 2.1) * 30 + (i % 4) * 26,
+        x = (i % 2 ? 1440 : 2060) - q * 240 + Math.sin(st.t * 0.6 + i * 2.1) * 30 + (i % 4) * 26,
         y = 100 + q * 500 + Math.cos(st.t * 0.4 + i) * 18;
       oval(c, x, y, 1.3 + (i % 3) * 0.7, 1.3 + (i % 3) * 0.7, `rgba(255,248,210,${Math.sin(q * 3.14) * 0.75})`);
     }
     if (st.tense) {
-      const g = c.createRadialGradient(640, 360, 380, 640, 360, 780);
+      const g = c.createRadialGradient(vx + vw / 2, vy + vh / 2, vw * 0.3, vx + vw / 2, vy + vh / 2, vw * 0.61);
       g.addColorStop(0, 'rgba(255,40,40,0)');
       g.addColorStop(1, `rgba(240,30,50,${st.tense * (0.42 + Math.sin(st.t * 9) * 0.16)})`);
       c.fillStyle = g;
-      c.fillRect(0, 0, W, H);
+      c.fillRect(vx, vy, vw, vh);
     }
   }
 
@@ -1341,19 +1706,23 @@
   }
 
   let cached;
+  // st.cam is { vx, vy, z }: the corner you see and the zoom. Anything outside is skipped.
   function scene(c, st) {
+    const cam = st.cam || { vx: 0, vy: 0, z: 1 },
+      view = (st.view = [cam.vx, cam.vy, W / cam.z, H / cam.z]),
+      seen = (x, w) => x < view[0] + view[2] && x + w > view[0];
     if (!cached) {
-      cached = canvasOf(W * 2, H * 2);
+      cached = canvasOf(HOME * 2, H * 2);
       const k = cached.getContext('2d');
       k.scale(2, 2);
       backdrop(k);
     }
-    c.drawImage(cached, 0, 0, W, H);
+    c.drawImage(cached, ...view.map((v) => v * 2), ...view);
     curtains(c, st.t);
     // wall clock runs with the morning
     const h = st.clock || 480;
-    oval(c, 657, 26, 21, 21, C.ink);
-    oval(c, 657, 26, 17, 17, '#fff');
+    oval(c, 987, 26, 21, 21, C.ink);
+    oval(c, 987, 26, 17, 17, '#fff');
     c.strokeStyle = C.ink;
     c.lineCap = 'round';
     for (const [a, l, w] of [
@@ -1362,13 +1731,13 @@
     ]) {
       c.lineWidth = w;
       c.beginPath();
-      c.moveTo(657, 26);
-      c.lineTo(657 + Math.sin(a) * l, 26 - Math.cos(a) * l);
+      c.moveTo(987, 26);
+      c.lineTo(987 + Math.sin(a) * l, 26 - Math.cos(a) * l);
       c.stroke();
     }
     // ceiling fan shadow turning on the floor
     c.save();
-    c.translate(860, 380);
+    c.translate(1390, 350);
     c.scale(1, 0.42);
     c.rotate(st.t * 1.7);
     for (let i = 0; i < 3; i++) {
@@ -1376,9 +1745,38 @@
       rr(c, 14, -17, 150, 34, 15, 'rgba(110,50,30,.09)');
     }
     c.restore();
-    oval(c, 860, 380, 20, 9, 'rgba(110,50,30,.1)');
+    oval(c, 1390, 350, 20, 9, 'rgba(110,50,30,.1)');
     clutter(c, st.mess || 0);
-    const list = FURNITURE.map((f, i) => ({ y: f.y, d: () => furniture(c, i, st) }));
+    const list = [];
+    FURNITURE.forEach((f, i) => {
+      if (seen(FRAMES[i][0] + PLACE[i][0], FRAMES[i][2]))
+        list.push({ y: f.y + PLACE[i][1], d: () => shifted(c, i, () => furniture(c, i, st)) });
+    });
+    // front halves of the walls between rooms
+    for (const q of ROOMS.slice(1))
+      list.push({
+        y: 716,
+        d: () =>
+          stamp(
+            c,
+            bake(
+              'stub ' + q.id,
+              q.x - 13,
+              536,
+              26,
+              190,
+              (k) => {
+                rr(k, q.x - 11, 540, 22, 184, 3, '#fff1d6');
+                k.fillStyle = '#e4c79b';
+                k.fillRect(q.x + 4, 616, 7, 108);
+                k.fillStyle = '#d9b98a';
+                k.fillRect(q.x - 11, 612, 22, 5);
+              },
+              INK,
+              0.2,
+            ),
+          ),
+      });
     list.push({ y: 238.2, d: () => moving(c, st) });
     for (const it of st.placed) {
       if (it.spot === 'head') continue;
@@ -1398,13 +1796,13 @@
         y: 503,
         d: () => {
           const j = Math.sin(st.t * 60) * 2;
-          rr(c, 622 + j, 440, 22, 36, 5, C.ink);
-          rr(c, 625 + j, 444, 16, 27, 2, '#7df0a0');
+          rr(c, 1362 + j, 440, 22, 36, 5, C.ink);
+          rr(c, 1365 + j, 444, 16, 27, 2, '#7df0a0');
           c.strokeStyle = C.coral;
           c.lineWidth = 4;
           for (const k of [-1, 1]) {
             c.beginPath();
-            c.arc(633, 458, 26 + Math.sin(st.t * 12) * 3, k > 0 ? -0.6 : 2.54, k > 0 ? 0.6 : 3.74);
+            c.arc(1373, 458, 26 + Math.sin(st.t * 12) * 3, k > 0 ? -0.6 : 2.54, k > 0 ? 0.6 : 3.74);
             c.stroke();
           }
         },
@@ -1417,7 +1815,7 @@
             const q = (st.t * 0.7 + i / 5) % 1;
             oval(
               c,
-              926 + Math.sin(q * 6 + i) * 9,
+              1901 + Math.sin(q * 6 + i) * 9,
               532 - q * 60,
               7 + q * 13,
               6 + q * 11,
@@ -1441,5 +1839,26 @@
     if (!st.flat) light(c, st);
   }
 
-  root.Art = { W, H, WALL, C, FONT, SPOTS, SOLID, rr, oval, poly, text, wrap, item, scene, person: you, shadow, glow };
+  root.Art = {
+    W,
+    H,
+    HOME,
+    ROOMS,
+    roomAt,
+    WALL,
+    C,
+    FONT,
+    SPOTS,
+    SOLID,
+    rr,
+    oval,
+    poly,
+    text,
+    wrap,
+    item,
+    scene,
+    person: you,
+    shadow,
+    glow,
+  };
 })(this);
