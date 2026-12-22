@@ -203,6 +203,25 @@
     return { head, facts };
   }
 
+  // One thing to try at home, picked from the moment that caught this player out most often.
+  const HABITS = {
+    sofa: 'When the phone rings, look at your hands before you answer.',
+    table: 'Before you type a code, put your things in your bag, not beside the laptop.',
+    fridge: 'Never open the fridge with your keys in your hand.',
+    stove: 'Empty your hands at the door before you go into the kitchen.',
+    plant: 'Finish one small job before you pick up your things.',
+    iron: 'Pack your bag first, then iron.',
+    pooja: 'Give your things one home, and take them from there last.',
+    washroom: 'Nothing small goes into the washroom with you.',
+  };
+  function habit(days) {
+    const missed = days.flatMap((d) => d.drops).filter((d) => !d.said);
+    if (!missed.length) return 'Keep saying it out loud. It works.';
+    const count = {};
+    for (const d of missed) count[d.chore] = (count[d.chore] || 0) + 1 + (d.taken ? 0 : 0.5);
+    return HABITS[Object.keys(count).sort((a, b) => count[b] - count[a])[0]];
+  }
+
   // The week's verdict. The second line is always counted from what the player did.
   function losingType(days) {
     const drops = days.flatMap((d) => d.drops);
@@ -252,6 +271,7 @@
     insight,
     losingType,
     applyPlan,
+    habit,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Logic = api;

@@ -1031,14 +1031,8 @@
   }
   const CARDS = {
     1: ['Catch the cab with everything', ''],
-    2: [
-      'New habit: say it out loud',
-      'Put something down? Press Q to say where. It stays marked.',
-    ],
-    3: [
-      'New habit: the key bowl',
-      'Leave things in the bowl by the door and they stay safe. New today: your glasses.',
-    ],
+    2: ['New habit: say it out loud', 'Put something down? Press Q to say where. It stays marked.'],
+    3: ['New habit: the key bowl', 'Leave things in the bowl by the door and they stay safe. New today: your glasses.'],
     4: [
       'New problem: you move things too',
       'Go back to a place and you may carry your things off again. Miss the cab and the week ends.',
@@ -1577,7 +1571,7 @@
     typeCard(ctx, 56, 48);
     text(ctx, 'You never forgot where you put them.', 636, 86, 32, '#fff', { align: 'left', max: 560 });
     text(ctx, 'You never noticed putting them down.', 636, 126, 32, '#ffe27a', { align: 'left', max: 560 });
-    const list = history.slice(-4),
+    const list = history.slice(-3),
       h = 66 + list.length * 58;
     rr(ctx, 636, 164, 588, h, 22, C.paper);
     text(ctx, 'How often you caught yourself', 930, 194, 22, '#54446a', { w: 600 });
@@ -1599,13 +1593,11 @@
       '#fff',
       { align: 'left', w: 600, max: 580 },
     );
-    text(ctx, 'In real life: say it out loud, and give your keys one home.', 636, y + 36, 22, '#fff', {
-      align: 'left',
-      w: 600,
-      max: 580,
-    });
+    rr(ctx, 636, y + 22, 588, 62, 16, C.ink);
+    text(ctx, 'Try this at home', 656, y + 39, 16, '#ffe27a', { align: 'left' });
+    text(ctx, Logic.habit(history), 656, y + 63, 20, '#fff', { align: 'left', w: 600, max: 550 });
     if (idea && idea.say && idea.forDay === day.plan.n + 1)
-      quote(636, y + 60, 588, Math.min(92, 604 - y - 60), idea.say);
+      quote(636, y + 94, 588, Math.max(50, Math.min(84, 606 - y - 94)), idea.say);
     const over = endless && !day.caught,
       by = 622;
     const row = [

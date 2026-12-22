@@ -83,3 +83,10 @@ test('Amma can reorder chores but never break a day', () => {
   const plan = L.dayPlan(2, L.rng(2));
   assert.equal(L.applyPlan(plan, { failed: 1 }), plan);
 });
+
+test('the habit to try at home comes from what caught you out most', () => {
+  const d = (chore, said) => ({ chore, said, taken: true });
+  assert.match(L.habit([{ drops: [d('fridge'), d('sofa'), d('sofa')] }]), /phone rings/);
+  assert.match(L.habit([{ drops: [d('sofa', true)] }]), /Keep saying it/);
+  for (const chore of Object.keys(L.CHORES)) assert.ok(L.habit([{ drops: [d(chore)] }]), chore);
+});
