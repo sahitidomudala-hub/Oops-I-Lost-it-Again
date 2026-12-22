@@ -3,6 +3,8 @@
   const ITEMS = {
     keys: { name: 'keys', from: 'door', ask: 'Keys are in the lock' },
     wallet: { name: 'wallet', from: 'wardrobe', ask: "Wallet, yesterday's jeans" },
+    gift: { name: 'gift', from: 'shelf', ask: 'Amma’s gift, on the shelf' },
+    ticket: { name: 'ticket', from: 'washer', ask: 'Ticket is in the wash!' },
     id: { name: 'ID card', from: 'washer', ask: 'ID card is in the wash!' },
     buds: { name: 'earphones', from: 'desk', ask: 'Earphones are charged' },
     specs: { name: 'glasses', from: 'bed', ask: 'Glasses are on the bed' },
@@ -59,6 +61,7 @@
     wardrobe: 'in the wardrobe',
     washer: 'in the washing machine',
     desk: 'on the desk',
+    shelf: 'on the bookshelf',
     bed: 'on the bed',
     head: 'on your own head',
   };
@@ -91,11 +94,53 @@
     return a;
   }
 
+  // Three mornings, one story: get home for Amma's birthday. After that, ordinary work days.
+  const STORY = [
+    {
+      items: ['keys', 'wallet', 'gift'],
+      key: 'gift',
+      goal: 'Get Amma’s gift wrapped',
+      why: 'Her birthday is on Wednesday.',
+      cab: 'to the gift shop',
+      done: 'The gift is wrapped.',
+      lost: 'The gift shop has to wait.',
+    },
+    {
+      items: ['keys', 'ticket', 'buds'],
+      key: 'ticket',
+      goal: 'Get your train ticket checked',
+      why: 'The train home leaves tomorrow.',
+      cab: 'to the station counter',
+      done: 'Your seat is confirmed.',
+      lost: 'No seat number yet.',
+    },
+    {
+      items: ['keys', 'ticket', 'gift', 'specs'],
+      key: 'gift',
+      goal: 'Catch the train home',
+      why: 'Amma is waiting with cake.',
+      cab: 'to the railway station',
+      done: 'You are on the train!',
+      lost: 'You will have to take the slow bus.',
+    },
+  ];
+  const AFTER = {
+    items: ['keys', 'wallet', 'id', 'buds', 'specs'],
+    key: 'id',
+    goal: 'Get to work with everything',
+    why: 'Birthday over. Mornings are not.',
+    cab: 'to the office',
+    done: 'You made it to work.',
+    lost: 'You are working from home, then.',
+  };
+
   // Day settings. n starts at 1.
   function dayPlan(n, rand) {
-    const count = Math.min(5, n + 2);
-    const items = ['keys', 'wallet', 'id', 'buds', 'specs'].slice(0, count);
+    const items = (STORY[n - 1] || AFTER).items;
     const gets = shuffle(items, rand).map((item) => ({ kind: 'get', item, spot: ITEMS[item].from }));
+    // The thing today is all about comes first, so it is the first thing you lose.
+    const key = (STORY[n - 1] || AFTER).key;
+    gets.sort((a, b) => (b.item === key) - (a.item === key));
     const chores = shuffle(Object.keys(CHORES), rand).map((spot) => ({ kind: 'chore', spot }));
     const queue = [];
     // Pick up, get interrupted, repeat. Leftover chores pile up at the end.
@@ -103,7 +148,7 @@
       queue.push(gets.shift());
       queue.push(chores.shift());
     }
-    const extra = n === 1 ? 1 : 2;
+    const extra = n <= 3 ? 0 : 1;
     queue.push(...chores.slice(0, extra));
     // From Thursday, one early chore flares up again, so you revisit something you already put down.
     const moves = n >= 4;
@@ -116,15 +161,30 @@
     return {
       n,
       name: DAYS[(n - 1) % 7],
+      story: STORY[n - 1] || AFTER,
       items,
       queue,
       moves,
-      rush: [44, 50, 56][n - 1] || 52,
+      rush: [44, 44, 54][n - 1] || 60,
       together: n >= 4 ? 3 : 2,
-      ring: Math.max(9, 14 - n),
-      search: Math.max(14, 14 + count + (n > 1 ? 1 : 0) - Math.max(0, n - 3)),
+      ring: Math.max(12, 19 - n),
+      // The first morning has no clock at all: learn how you lose things before you race.
+      search: n === 1 ? Infinity : Math.max(35, 70 - Math.max(0, n - 3) * 7),
       can: { retrace: true, say: n >= 2, bowl: n >= 3 },
     };
+  }
+
+  // Every hint from Amma rules rooms out: six, then three, two and one. The true room always stays.
+  // Something on your own head is in no room, so in the end she rules out all of them.
+  function narrow(rooms, truth, rand) {
+    const keep = Math.max(1, rooms.length > 3 ? 3 : rooms.length - 1),
+      others = shuffle(
+        rooms.filter((q) => q !== truth),
+        rand,
+      );
+    if (!truth) return rooms.length > 1 ? others.slice(0, keep) : [];
+    const left = new Set([truth, ...others.slice(0, keep - 1)]);
+    return rooms.filter((q) => left.has(q));
   }
 
   // Amma may choose which chores come and when. She can't change how a day is built.
@@ -140,9 +200,9 @@
     return { ...plan, queue: queue.map((q) => (q.again ? { ...q, spot: first } : q)), idea };
   }
 
-  const LATE_PER_MISS = 2;
+  const LATE_PER_MISS = 4;
   function searchTime(plan, missed, mutters) {
-    return Math.max(10, plan.search - missed * LATE_PER_MISS - mutters);
+    return Math.max(25, plan.search - missed * LATE_PER_MISS - mutters);
   }
 
   function score(day) {
@@ -150,7 +210,7 @@
       day.collected * 100 +
       day.choresDone * 20 +
       day.noticed * 50 +
-      (day.caught ? 200 + Math.round(day.secondsLeft) * 10 : 0)
+      (day.caught ? 200 + Math.round(day.secondsLeft) * 5 : 0)
     );
   }
 
@@ -196,7 +256,7 @@
     } else if (day.collected === day.total) {
       facts.push('You never looked in a wrong place.');
     }
-    if (day.missed)
+    if (day.missed && day.searchMax !== Infinity)
       facts.push(
         `${day.missed} missed ${day.missed === 1 ? 'chore' : 'chores'} made you ${day.missed * LATE_PER_MISS} seconds later.`,
       );
@@ -271,6 +331,8 @@
     insight,
     losingType,
     applyPlan,
+    narrow,
+    STORY,
     habit,
   };
   if (typeof module !== 'undefined') module.exports = api;

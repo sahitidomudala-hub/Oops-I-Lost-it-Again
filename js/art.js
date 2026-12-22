@@ -42,6 +42,7 @@
     washer: { label: 'Washing machine', stand: [890, 266], put: [890, 146], box: [846, 138, 90, 102] },
     desk: { label: 'Desk', stand: [1412, 266], put: [1456, 158], box: [1328, 120, 170, 120] },
     pooja: { label: 'Pooja shelf', stand: [1116, 266], put: [1180, 142], box: [1106, 60, 90, 180] },
+    shelf: { label: 'Bookshelf', stand: [1611, 266], put: [1611, 118], box: [1552, 44, 118, 194] },
     wardrobe: { label: 'Wardrobe', stand: [1818, 266], put: [1818, 170], box: [1762, 44, 114, 196] },
     plant: { label: 'Tulsi pot', stand: [2706, 284], put: [2772, 188], box: [2718, 110, 88, 140] },
     table: { label: 'Dining table', stand: [810, 536], put: [890, 418], box: [730, 372, 200, 136] },
@@ -265,6 +266,20 @@
       oval(c, 0, 1, 5, 5, '#c98255');
       rr(c, -7, 6, 14, 5, 3, '#c98255');
       rr(c, -8, 13, 16, 2.5, 1, '#aab');
+    } else if (kind === 'gift') {
+      rr(c, -16, -7, 32, 25, 3, C.pink);
+      rr(c, -19, -12, 38, 10, 3, '#ff6f9f');
+      rr(c, -4, -12, 8, 30, 1, '#ffcf3d');
+      oval(c, -7, -16, 8, 5, '#ffcf3d', 0.4);
+      oval(c, 7, -16, 8, 5, '#ffcf3d', -0.4);
+      oval(c, 0, -13, 4, 4, '#ff9d2e');
+    } else if (kind === 'ticket') {
+      c.rotate(-0.14);
+      rr(c, -21, -12, 42, 25, 3, '#fff');
+      rr(c, -21, -12, 42, 8, [3, 3, 0, 0], '#2768d8');
+      rr(c, -16, 0, 17, 3, 1, '#8b9ab3');
+      rr(c, -16, 6, 12, 3, 1, '#8b9ab3');
+      for (let i = 0; i < 4; i++) c.fillRect(6 + i * 3, -1, i % 2 ? 1 : 2, 10);
     } else if (kind === 'buds') {
       for (const k of [-1, 1]) {
         c.save();
@@ -319,6 +334,11 @@
     },
     bedroom: { wall: ['#d45f86', '#ea82a1', '#f59db5'], panel: ['#a83f68', '#8f3158', '#bf517b'] },
     washroom: { wall: ['#7cc9dc', '#97dcea', '#b4ebf4'], tile: ['#7cc6d8', '#dff6fa'] },
+    amma: {
+      wall: ['#3a8a56', '#4fa56d', '#6abf86'],
+      panel: ['#2c6b43', '#235a37', '#3a7f53'],
+      tile: ['#a83f2c', '#c2553c'],
+    },
     balcony: { tile: ['#c9a58a', '#e2c6a8'] },
   };
   function wallOf(c, q) {
@@ -1317,6 +1337,8 @@
     c.rotate(p.lean || 0);
     c.scale(1.22, 1.22);
     shadow(c, 0, 2, 26, 8);
+    const hair = p.amma ? '#6f6779' : '#30203a',
+      cloth = p.amma ? ['#8d3fae', '#6f2c8d', '#ffcf5a'] : [C.marigold, '#ea9a00', '#fff'];
     // legs in checked pyjamas
     for (const s of [-1, 1]) {
       const l = side ? step * s * 11 : 0,
@@ -1325,15 +1347,39 @@
       rr(c, s * 8 - 8 + l + side * 3, -8 - lift, 17, 9, 5, '#fff');
     }
     c.translate(0, -bob);
-    // body
-    rr(c, -21, -66, 42, 42, 14, C.marigold);
+    // body, or a saree for Amma
+    if (p.amma) {
+      poly(
+        c,
+        [
+          [-19, -40],
+          [19, -40],
+          [25, -2],
+          [-25, -2],
+        ],
+        cloth[0],
+      );
+      rr(c, -25, -9, 50, 6, 2, cloth[2]);
+    }
+    rr(c, -21, -66, 42, 42, 14, cloth[0]);
     c.save();
     rr(c, -21, -66, 42, 42, 14);
     c.clip();
-    c.fillStyle = '#ea9a00';
+    c.fillStyle = cloth[1];
     c.fillRect(side < 0 ? -21 : 11, -66, 10, 42);
-    c.fillStyle = '#fff';
-    c.fillRect(-21, -44, 42, 6);
+    c.fillStyle = cloth[2];
+    if (p.amma)
+      poly(
+        c,
+        [
+          [-22, -66],
+          [-8, -68],
+          [22, -34],
+          [22, -20],
+        ],
+        C.pink,
+      );
+    else c.fillRect(-21, -44, 42, 6);
     c.restore();
     const hold = p.carry.length;
     const arm = (s) => {
@@ -1360,18 +1406,19 @@
     c.translate(side * 3, 0);
     oval(c, 0, -88, 26, 25, '#c98255');
     if (back) {
-      oval(c, 0, -92, 28, 26, '#30203a');
-      oval(c, 0, -120, 11, 10, '#30203a');
+      oval(c, 0, -92, 28, 26, hair);
+      oval(c, 0, -120, 11, 10, hair);
     } else {
       c.save();
       c.beginPath();
       c.ellipse(0, -88, 26.5, 25.5, 0, 0, 7);
       c.clip();
-      oval(c, side * -7, -108, 32, 19, '#30203a');
-      if (side) oval(c, -side * 27, -92, 14, 26, '#30203a');
+      oval(c, side * -7, -108, 32, 19, hair);
+      if (side) oval(c, -side * 27, -92, 14, 26, hair);
       c.restore();
-      oval(c, side * -4, -118, 11, 10, '#30203a');
+      oval(c, side * -4, -118, 11, 10, hair);
       rr(c, side * -4 - 8, -112, 16, 5, 2, C.pink);
+      if (p.amma) oval(c, side * 8, -95, 2.8, 2.8, '#d2201f');
       const blink = st.t % 3.4 < 0.12,
         ex = side * 8;
       for (const s of [-1, 1]) {
@@ -1747,6 +1794,16 @@
     c.restore();
     oval(c, 1390, 350, 20, 9, 'rgba(110,50,30,.1)');
     clutter(c, st.mess || 0);
+    for (const q of st.puffs || [])
+      for (const d of [-9, 0, 9])
+        oval(
+          c,
+          q.x + d * (1 + q.t * 3),
+          q.y - q.t * 14,
+          7 - q.t * 8,
+          5 - q.t * 6,
+          `rgba(255,250,235,${0.75 - q.t * 1.5})`,
+        );
     const list = [];
     FURNITURE.forEach((f, i) => {
       if (seen(FRAMES[i][0] + PLACE[i][0], FRAMES[i][2]))
@@ -1839,7 +1896,121 @@
     if (!st.flat) light(c, st);
   }
 
+  // Amma's house, for the end of the story. st.cake lights the candles.
+  let nest;
+  function ammaHouse(c, st) {
+    const q = { id: 'amma', x: 0, w: W };
+    if (!nest) {
+      nest = canvasOf(W * 2, H * 2);
+      const k = nest.getContext('2d');
+      k.scale(2, 2);
+      wallOf(k, q);
+      floorOf(k, q);
+      const f = k.createLinearGradient(0, WALL, 0, WALL + 90);
+      f.addColorStop(0, 'rgba(70,20,60,.5)');
+      f.addColorStop(1, 'rgba(70,20,60,0)');
+      k.fillStyle = f;
+      k.fillRect(0, WALL, W, 90);
+      const flat = (key, x, y, w, h, paint) => stamp(k, bake('nest ' + key, x, y, w, h, paint, INK, 0.2));
+      flat('door', 60, 26, 170, 214, (c) => {
+        rr(c, 70, 40, 150, 198, 6, '#7c3d20');
+        rr(c, 82, 52, 126, 186, 4, '#ffe9b8');
+        c.fillStyle = '#8fd6ee';
+        c.fillRect(82, 52, 126, 120);
+        oval(c, 120, 180, 46, 34, '#3aa04a');
+        oval(c, 180, 184, 40, 30, '#55b85f');
+        for (let i = 0; i < 15; i++)
+          oval(c, 68 + i * 11, 40 + Math.sin((i / 14) * 9.4) ** 2 * 10, 7, 7, i % 2 ? '#ff8a00' : C.marigold);
+      });
+      flat('photos', 300, 40, 260, 100, (c) => {
+        for (const [x, y, col] of [
+          [310, 50, '#ffe3a3'],
+          [396, 60, '#bfeefb'],
+          [482, 48, '#ffc2d4'],
+        ]) {
+          rr(c, x, y, 70, 78, 4, C.woodDark);
+          rr(c, x + 6, y + 6, 58, 66, 2, col);
+          oval(c, x + 35, y + 33, 11, 12, '#b9744a');
+          oval(c, x + 35, y + 25, 12, 8, '#30203a');
+          rr(c, x + 18, y + 48, 34, 24, 9, col === '#ffe3a3' ? C.pink : '#2768d8');
+        }
+      });
+      flat('radio', 1010, 120, 200, 120, (c) => {
+        rr(c, 1020, 176, 180, 62, 5, C.wood);
+        rr(c, 1030, 186, 76, 44, 3, '#8a4320');
+        rr(c, 1114, 186, 76, 44, 3, '#8a4320');
+        rr(c, 1044, 134, 82, 42, 6, '#22915a');
+        oval(c, 1066, 155, 13, 13, '#bdf0cb');
+        rr(c, 1086, 144, 32, 10, 2, '#ffe27a');
+        oval(c, 1164, 162, 13, 13, '#d8592f');
+        oval(c, 1158, 142, 9, 15, '#3fae52', -0.3);
+        oval(c, 1172, 142, 9, 15, '#3fae52', 0.3);
+      });
+      flat('rug', 360, 440, 560, 200, (c) => {
+        oval(c, 640, 540, 270, 92, '#7b4bb3');
+        oval(c, 640, 540, 246, 80, '#ffb81c');
+        oval(c, 640, 540, 232, 73, '#d92c5f');
+        oval(c, 640, 540, 150, 44, '#f2557f');
+      });
+    }
+    c.drawImage(nest, 0, 0, W, H);
+    // birthday flags
+    c.strokeStyle = C.ink;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, 16);
+    c.quadraticCurveTo(640, 74, W, 16);
+    c.stroke();
+    for (let i = 0; i < 22; i++) {
+      const u = (i + 0.5) / 22,
+        x = u * W,
+        y = 16 + 116 * u * (1 - u),
+        sway = Math.sin(st.t * 2 + i) * 3;
+      c.lineJoin = 'round';
+      poly(
+        c,
+        [
+          [x - 19, y],
+          [x + 19, y],
+          [x + sway, y + 36],
+        ],
+        [C.pink, C.marigold, '#2fb0a5', '#fff'][i % 4],
+      );
+      c.stroke();
+    }
+    stamp(
+      c,
+      bake(
+        'cake',
+        540,
+        420,
+        200,
+        130,
+        (c) => {
+          shadow(c, 640, 540, 100, 12);
+          for (const x of [566, 700]) rr(c, x, 498, 14, 44, 3, C.woodDark);
+          rr(c, 546, 482, 188, 22, 9, '#e09a63');
+          oval(c, 640, 482, 56, 9, '#fff');
+          rr(c, 598, 446, 84, 36, 6, '#fff3dc');
+          rr(c, 598, 440, 84, 16, 7, C.pink);
+          for (let i = 0; i < 5; i++) oval(c, 606 + i * 17, 457, 8, 7, C.pink);
+          for (let i = 0; i < 3; i++) rr(c, 616 + i * 21, 424, 6, 18, 2, '#4b8cf5');
+        },
+        INK,
+        0.25,
+      ),
+    );
+    for (let i = 0; i < 3; i++) {
+      const f = Math.sin(st.t * 11 + i * 2);
+      glow(c, 619 + i * 21, 418, 30, 'rgba(255,220,120,.7)');
+      oval(c, 619 + i * 21, 416 - f * 0.4, 4, 8 + f, '#ffb01f');
+    }
+    for (const who of st.people.slice().sort((a, b) => a.y - b.y)) you(c, who, st);
+    light(c, { ...st, view: [0, 0, W, H], t: st.t });
+  }
+
   root.Art = {
+    ammaHouse,
     W,
     H,
     HOME,

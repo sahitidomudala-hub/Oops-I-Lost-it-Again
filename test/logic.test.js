@@ -32,9 +32,10 @@ test('every day hands you each item once, and always interrupts you after it', (
 });
 
 test('missed chores and muttering cost time, with a floor', () => {
-  const plan = L.dayPlan(1, L.rng(1));
-  assert.equal(L.searchTime(plan, 2, 1), plan.search - 5);
-  assert.equal(L.searchTime(plan, 50, 0), 10);
+  const plan = L.dayPlan(2, L.rng(1));
+  assert.equal(L.searchTime(plan, 2, 1), plan.search - 2 * L.LATE_PER_MISS - 1);
+  assert.equal(L.searchTime(plan, 50, 0), 25);
+  assert.equal(L.searchTime(L.dayPlan(1, L.rng(1)), 3, 2), Infinity, 'no clock on the first morning');
 });
 
 test('the insight only says things that are true of the round', () => {
@@ -89,4 +90,20 @@ test('the habit to try at home comes from what caught you out most', () => {
   assert.match(L.habit([{ drops: [d('fridge'), d('sofa'), d('sofa')] }]), /phone rings/);
   assert.match(L.habit([{ drops: [d('sofa', true)] }]), /Keep saying it/);
   for (const chore of Object.keys(L.CHORES)) assert.ok(L.habit([{ drops: [d(chore)] }]), chore);
+});
+
+test('each clue rules out rooms and never the right one', () => {
+  const all = ['hall', 'kitchen', 'living', 'bedroom', 'washroom', 'balcony'];
+  for (let seed = 0; seed < 100; seed++) {
+    const rand = L.rng(seed);
+    let rooms = all;
+    for (const size of [3, 2, 1, 1]) {
+      rooms = L.narrow(rooms, 'living', rand);
+      assert.equal(rooms.length, size);
+      assert.ok(rooms.includes('living'));
+    }
+    let head = all;
+    for (let i = 0; i < 4; i++) head = L.narrow(head, null, rand);
+    assert.deepEqual(head, [], 'glasses on your head are in no room');
+  }
 });
