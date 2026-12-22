@@ -226,6 +226,12 @@
     );
   }
 
+  // Three stars a day: caught the cab, noticed at least half of your put-downs, looked in the wrong place once at most.
+  function stars(day) {
+    const all = chances(day);
+    return [day.caught, !all || day.noticed * 2 >= all, day.collected === day.total && day.wrong <= 1];
+  }
+
   // Times you could have caught yourself: every put-down, plus what you banked in the bowl.
   const chances = (day) => day.drops.length + (day.banked || 0);
 
@@ -339,6 +345,7 @@
     dayPlan,
     searchTime,
     score,
+    stars,
     chances,
     insight,
     losingType,

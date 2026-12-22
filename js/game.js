@@ -131,7 +131,7 @@
     };
     player = newPlayer(2225, 600);
     puffs = [];
-    camTo(player, 1.08, true);
+    camTo(player, NEAR, true);
     path = [];
     goal = null;
     mini = null;
@@ -141,13 +141,15 @@
   }
 
   // ---------- camera ----------
+  const NEAR = 1.25; // close enough for one room to fill the screen
   let cam = { vx: 0, vy: 0, z: 1.08, x: 640, y: 360 },
     puffs = [];
   // Ease the camera towards a point. `now` jumps straight there.
   function camTo(p, z, now, dt = 0.016) {
     const k = now ? 1 : 1 - Math.exp(-dt * 4.6);
     cam.x += (p.x - cam.x) * k;
-    cam.y += (p.y - 70 - cam.y) * k;
+    // near the back wall you see the wall, further in you see the whole floor
+    cam.y += ((p.y - 266) * 0.82 + H / z / 2 - cam.y) * k;
     cam.z += (z - cam.z) * (now ? 1 : 1 - Math.exp(-dt * 3.4));
     Object.assign(cam, aim(cam.x, cam.y, cam.z));
     // stay in step with the edges, so it never sticks when you turn round
@@ -160,14 +162,14 @@
     puffs = puffs.filter((q) => (q.t += dt) < 0.5);
     if (mode === 'rush' || mode === 'search') {
       const ghost = day.ghost && !player.moving && day.tape[Math.min(day.tape.length - 1, Math.floor(day.ghost.i))];
-      if (ghost) return camTo(ghost, 1.08, false, dt * 1.6);
+      if (ghost) return camTo(ghost, NEAR, false, dt * 1.6);
       // look where you are going
       const end = path.length
           ? path[path.length - 1][0]
           : player.x + ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 300,
-        ahead = Math.max(-270, Math.min(270, (end - player.x) * 0.55));
-      camTo({ x: player.x + ahead, y: player.y }, mini ? 1.3 : day.looking ? 1.16 : 1.08, false, dt);
-    } else if (mode === 'cab' || mode === 'out') camTo(player, 1.08, false, dt);
+        ahead = Math.max(-230, Math.min(230, (end - player.x) * 0.5));
+      camTo({ x: player.x + ahead, y: player.y }, mini ? 1.5 : day.looking ? 1.42 : NEAR, false, dt);
+    } else if (mode === 'cab' || mode === 'out') camTo(player, NEAR, false, dt);
   }
 
   // ---------- walking ----------
@@ -384,9 +386,9 @@
     };
     if (g.game === 'needle') {
       mini.at = 0.35 + day.rand() * 0.4;
-      mini.width = Math.max(0.17, 0.27 - day.plan.n * 0.02);
+      mini.width = Math.max(0.2, 0.34 - day.plan.n * 0.02);
     }
-    if (g.game === 'mash') mini.need = 5;
+    if (g.game === 'mash') mini.need = 4;
     if (g.game === 'amma') {
       const c = day.plan.idea && day.plan.idea.call,
         q = c ? [c.question, c.right, c.wrong] : AMMA[Math.floor(day.rand() * AMMA.length)];
@@ -408,6 +410,8 @@
     if (mini.type === 'needle') ok = Math.abs(needle() - mini.at) < mini.width / 2;
     else if (mini.type === 'mash') {
       mini.hits++;
+      mini.hitAt = T;
+      shake = 0.12;
       Sound.play('hit');
       if (mini.hits < mini.need) return;
       ok = true;
@@ -425,7 +429,7 @@
     }
   }
   const needle = () => {
-    const p = (mini.t * 0.72) % 2;
+    const p = (mini.t * 0.58) % 2;
     return p < 1 ? p : 2 - p;
   };
 
@@ -933,6 +937,36 @@
   }
 
   // Bubbles over what needs you. Anything out of view waits at the edge with an arrow.
+  function beacon(spot, colour) {
+    for (let i = 0; i < 2; i++) {
+      const u = (T * 0.9 + i / 2) % 1;
+      ctx.globalAlpha = (1 - u) * 0.9;
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = 6 * (1 - u) + 2;
+      ctx.beginPath();
+      ctx.ellipse(spot.stand[0], spot.stand[1] + 6, 22 + u * 46, 9 + u * 18, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Every place worth searching carries a "?". Once you've looked, or Amma has ruled the room out, it fades.
+  function markers() {
+    const lead = remaining().some((p) => p.item === day.lead) && day.clues[day.lead];
+    for (const k in SPOTS) {
+      if (k === 'door' && !remaining().some((p) => p.spot === 'door')) continue;
+      const b = SPOTS[k].box,
+        x = b[0] + b[2] / 2,
+        y = b[1] + Math.min(b[3] * 0.5, 96) + Math.sin(T * 3 + x) * 3,
+        out = lead && !lead.includes(roomAt(x).id),
+        done = day.checks[k];
+      ctx.globalAlpha = done || out ? 0.42 : 1;
+      const size = done || out ? 13 : 19;
+      oval(ctx, x, y + 2, size + 3, size + 3, C.ink);
+      oval(ctx, x, y, size, size, done || out ? '#a99bb8' : lead ? '#ffcf3d' : '#fff');
+      text(ctx, done ? '×' : '?', x, y + 1, size * 1.5, done || out ? '#fff' : C.pink);
+      ctx.globalAlpha = 1;
+    }
+  }
   function drawAlerts() {
     const edge = { left: 0, right: 0 };
     for (const a of day.alerts) {
@@ -949,7 +983,7 @@
         bounce = Math.max(0, 1 - (T - a.born) * 4) * 16 + Math.sin(T * 6 + a.born) * 2,
         h = off ? 58 : 44;
       let x = clampX(cx - w / 2, w),
-        y = Math.max(118, top - 56) - bounce;
+        y = Math.max(118, Math.min(560, top - 56)) - bounce;
       if (off) {
         x = off === 'left' ? 16 : W - w - 16;
         y = 250 + edge[off]++ * 76;
@@ -991,50 +1025,66 @@
       ctx.font = `800 22px ${Art.FONT}`;
       const w = ctx.measureText(s.s).width + 34,
         x = clampX(px - w / 2, w),
-        y = Math.max(108, py - 178 * cam.z - 36);
+        y = Math.max(108, py - 205 * cam.z - 36);
       bubble(x, y, w, 42, C.ink, Math.max(x + 18, Math.min(x + w - 18, px)));
       text(ctx, s.s, x + w / 2, y + 21, 22, '#fff');
     }
   }
   function drawMini() {
-    const w = 400,
-      h = mini.options ? 150 : 128,
+    const w = 448,
+      pic = mini.options ? 104 : Chores.PH,
+      h = pic + (mini.options ? 104 : 92),
       [px, py] = toScreen(player.x, player.y),
-      left = px < W / 2;
-    let x = left ? px + 110 : px - 110 - w,
-      y = Math.max(280, Math.min(H - h - 90, py - 40));
+      left = px < W / 2,
+      grow = Math.min(1, mini.t * 7);
+    let x = left ? px + 116 : px - 116 - w;
+    const y = Math.max(112, Math.min(H - h - 88, py - 170));
     x = clampX(x, w);
     if (mini.wait > 0) x += Math.sin(T * 60) * 6;
-    plate(x, y, w, h, 18, C.ink);
-    rr(ctx, x, y, w, h, 18, mini.done ? '#c9f3d2' : C.paper);
-    text(
-      ctx,
-      mini.done ? 'Done!' : mini.type === 'amma' ? `Amma: “${mini.prompt}”` : mini.prompt,
-      x + w / 2,
-      y + 32,
-      25,
-      C.ink,
-      { max: w - 30 },
-    );
-    if (mini.type === 'needle') {
-      rr(ctx, x + 28, y + 60, w - 56, 26, 13, '#e6dcea');
-      rr(ctx, x + 28 + (mini.at - mini.width / 2) * (w - 56), y + 60, mini.width * (w - 56), 26, 8, '#35b85c');
-      const n = x + 28 + needle() * (w - 56);
-      rr(ctx, n - 5, y + 52, 10, 42, 5, C.ink);
-      text(ctx, 'Click or press Space', x + w / 2, y + 109, 16, '#6d5d7d', { w: 600 });
-    } else if (mini.type === 'mash') {
-      for (let i = 0; i < mini.need; i++)
-        rr(ctx, x + 30 + i * 69, y + 58, 62, 28, 9, i < mini.hits ? C.marigold : '#e6dcea');
-      text(ctx, 'Click or press Space, fast', x + w / 2, y + 108, 16, '#6d5d7d', { w: 600 });
-    } else
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(0.6 + 0.4 * grow, 0.6 + 0.4 * grow);
+    ctx.translate(-x - w / 2, -y - h / 2);
+    plate(x, y, w, h, 20, mini.done ? '#bdf0cb' : C.paper);
+    ctx.save();
+    ctx.translate(x + 14, y + 14);
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 420, pic, 12);
+    ctx.clip();
+    Chores.draw(ctx, mini, mini.type === 'needle' ? needle() : 0, T);
+    ctx.restore();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(x + 14, y + 14, 420, pic, 12);
+    ctx.stroke();
+    if (mini.options)
       mini.options.forEach((o, i) => {
-        const bx = x + 14 + i * 126;
-        button(bx, y + 64, 120, 54, o, () => tapMini(i), {
-          size: 19,
+        const bx = x + 14 + i * 143;
+        button(bx, y + pic + 28, 134, 56, o, () => tapMini(i), {
+          size: 20,
           fill: mini.done && mini.options[i] === mini.right ? '#35b85c' : '#2768d8',
           shade: '#1b4a9e',
         });
-        text(ctx, String(i + 1), bx + 60, y + 135, 14, '#6d5d7d', { w: 600 });
+      });
+    else {
+      text(ctx, mini.done ? 'Done!' : mini.prompt, x + w / 2, y + pic + 38, 27, C.ink, { max: w - 30 });
+      if (mini.type === 'mash' && !mini.done)
+        for (let i = 0; i < mini.need; i++)
+          oval(
+            ctx,
+            x + w / 2 + (i - (mini.need - 1) / 2) * 30,
+            y + pic + 68,
+            10,
+            10,
+            i < mini.hits ? C.marigold : '#dccfe2',
+          );
+      else if (!mini.done) text(ctx, 'Click or press Space', x + w / 2, y + pic + 68, 17, '#6d5d7d', { w: 600 });
+    }
+    ctx.restore();
+    if (mini.done)
+      sign('Done!', x + w / 2, y + pic / 2 + 14, 74 * (1 + Math.max(0, 0.25 - mini.done) * 2), '#8fdca6', {
+        tilt: -0.06,
       });
     if (!mini.options) buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => tapMini() });
   }
@@ -1224,7 +1274,7 @@
       if (p.said || p.seen) {
         const s =
             p.spot === 'head'
-              ? [player.x + 46, player.y - 130]
+              ? [player.x + 56, player.y - 172]
               : [SPOTS[p.spot].put[0], Math.max(106, SPOTS[p.spot].box[1] - 18)],
           b = Math.sin(T * 5) * 3;
         rr(ctx, s[0] - 22, s[1] - 22 + b, 46, 46, 4, 'rgba(60,20,50,.25)');
@@ -1254,7 +1304,7 @@
       mood: 'panic',
       specs: true,
     };
-    camTo({ x: x + (out ? 90 : -90), y: 560 }, 1.26, false, 1 / 60);
+    camTo({ x: x + (out ? 90 : -90), y: 590 }, 1.5, false, 1 / 60);
     const things = { keys: 'fridge', wallet: 'plant', biscuits: 'washroom', buds: 'sofa', ticket: 'iron' };
     world({
       placed: Object.entries(things).map(([k, spot]) => ({ item: k, spot, slot: 0, pop: 9 })),
@@ -1341,8 +1391,8 @@
         ctx.beginPath();
         ctx.arc(cx - 58, 314, 50, 0, 7);
         ctx.clip();
-        ctx.translate(cx - 58, 446);
-        ctx.scale(1.1, 1.1);
+        ctx.translate(cx - 58, 455);
+        ctx.scale(1, 1);
         Art.person(ctx, { ...newPlayer(0, 0), amma: true, mood: 'happy' }, { t: T });
         ctx.restore();
         ['Hall', 'Kitchen', 'Balcony'].forEach((q, j) => {
@@ -1437,7 +1487,7 @@
   }
   // The day arrives on your phone, held up in front of the flat.
   function drawCard() {
-    camTo(player, 1.08, true);
+    camTo(player, NEAR, true);
     world({ bowlOn: day.plan.can.bowl });
     veil(0.4);
     const k = Math.min(1, modeT * 3.2),
@@ -1751,11 +1801,11 @@
       idx = Math.max(0, Math.min(day.tape.length - 1, Math.round(at))),
       f = day.tape[idx],
       head = d.spot === 'head',
-      sp = head ? [d.x, d.y - 128] : SPOTS[d.spot].put,
+      sp = head ? [d.x, d.y - 166] : SPOTS[d.spot].put,
       u = s.t - CLIP,
       punch = s.frozen ? Math.min(1, u * 7) : 0,
       tx = head ? d.x : (sp[0] + d.x) / 2,
-      ty = head ? d.y - 60 : (sp[1] + d.y - 10) / 2,
+      ty = head ? d.y - 90 : (sp[1] + d.y - 10) / 2,
       cam = aim(
         tx + (sp[0] - tx) * punch * 0.6,
         ty + (sp[1] - ty) * punch * 0.3 + punch * 30,
@@ -1870,8 +1920,8 @@
         text(ctx, 'Fridge is beeping!', 548, Math.max(4, cam.vy + 4) + 20, 21);
       }
       const say = (s, w) => {
-        bubble(f.x - w / 2, f.y - 210, w, 44, C.ink, f.x);
-        text(ctx, s, f.x, f.y - 188, 24, '#fff');
+        bubble(f.x - w / 2, f.y - 254, w, 44, C.ink, f.x);
+        text(ctx, s, f.x, f.y - 232, 24, '#fff');
       };
       if (t < 0.75) say('Got my keys!', 180);
       if (t > 6.6) say('I JUST had them!', 226);
@@ -1926,6 +1976,21 @@
       text(ctx, 'Click to skip', 1230, 676, 18, t < TAPE_AT ? C.ink : '#eafff0', { align: 'right', w: 600 });
     buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => modeT > 0.4 && endIntro() });
   }
+  function star(c, x, y, size, fill) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -1.571 + i * 0.6283,
+        q = i % 2 ? size * 0.48 : size;
+      c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+    }
+    c.closePath();
+    c.lineJoin = 'round';
+    c.strokeStyle = C.ink;
+    c.lineWidth = 5;
+    c.stroke();
+    c.fillStyle = fill;
+    c.fill();
+  }
   // The day's evidence, pinned to a board.
   function drawResult() {
     world({ bowlOn: day.plan.can.bowl, player: null, tense: 0 });
@@ -1952,6 +2017,10 @@
     rr(ctx, -458, 16, 330, 40, 9, day.caught ? '#35b85c' : C.coral);
     text(ctx, `${day.name}: ${day.caught ? 'caught the cab' : 'missed the cab'}`, -293, 36, 22, '#fff', { max: 310 });
     text(ctx, `${day.score} points`, 456, 36, 24, C.ink, { align: 'right' });
+    Logic.stars(day).forEach((on, i) => {
+      const u = Math.max(0, Math.min(1, (modeT - 0.25 - i * 0.22) * 5));
+      star(ctx, -60 + i * 60, 38, 23 * (on ? u * (1.5 - 0.5 * u) : 1), on && u > 0 ? '#ffb81c' : '#e6dcea');
+    });
     lines.forEach((l, i) => text(ctx, l, 0, 92 + i * 44, 38));
     facts.forEach((l, i) => text(ctx, l, 0, 88 + lines.length * 44 + i * 28, 21, '#54446a', { w: 600 }));
     ctx.restore();
@@ -2064,12 +2133,12 @@
     say(
       home.asked || home.found || start ? home.line : 'Kanna, have you seen my glasses?',
       850,
-      262,
+      232,
       '#ffe27a',
       C.ink,
       820,
     );
-    if (home.said) say(home.said, 400, 196, C.ink, '#fff', 440);
+    if (home.said) say(home.said, 400, 166, C.ink, '#fff', 440);
     if (home.found) {
       const u = T - home.found;
       if (u > 1) {
@@ -2087,11 +2156,11 @@
       ctx.lineWidth = 5;
       ctx.globalAlpha = 0.5 + Math.sin(T * 6) * 0.4;
       ctx.beginPath();
-      ctx.ellipse(817, 411, 46, 30, 0, 0, 7);
+      ctx.ellipse(816, 374, 48, 30, 0, 0, 7);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    buttons.push({ x: 745, y: 360, w: 150, h: 190, fn: findGlasses });
+    buttons.push({ x: 735, y: 325, w: 170, h: 225, fn: findGlasses });
     HOME_ASKS.forEach(([q], i) =>
       button(56 + i * 396, 640, 376, 56, q, () => askAmma(i), {
         size: 21,
@@ -2130,7 +2199,7 @@
     me.mood = 'happy';
     c.save();
     c.translate(270, 385);
-    c.scale(1.55, 1.55);
+    c.scale(1.24, 1.24);
     Art.person(c, me, { t: 1 });
     c.restore();
     [
@@ -2183,7 +2252,7 @@
       sum = history.reduce((s, d) => s + d.score, 0);
     text(
       ctx,
-      `${sum} points. Best ${best}. Cabs caught: ${history.filter((d) => d.caught).length} of ${history.length}.`,
+      `${history.flatMap(Logic.stars).filter(Boolean).length} of ${history.length * 3} stars. ${sum} points. Best ${best}.`,
       636,
       y,
       24,
@@ -2269,7 +2338,9 @@
       }
       world({ placed: visible(), alerts: day.alerts, bowlOn: day.plan.can.bowl, ghost }, () => {
         bowlItems();
-        if (!search) return;
+        if (!search) return day.alerts.forEach((a) => beacon(SPOTS[a.spot], a.kind === 'get' ? '#ffcf3d' : '#ff5a4e'));
+        markers();
+        if (!remaining().length) beacon(SPOTS.door, '#ff6f9f');
         if (day.ghost)
           for (const d of day.drops)
             if (d.frame < day.ghost.i) {
@@ -2380,22 +2451,22 @@
     if (
       mode === 'search' &&
       !day.looking &&
-      Math.abs(h.x - player.x) < 30 &&
+      Math.abs(h.x - player.x) < 38 &&
       h.y < player.y &&
-      h.y > player.y - 165 &&
+      h.y > player.y - 205 &&
       !Object.values(SPOTS).some(
         (s) =>
           h.x > s.box[0] &&
           h.x < s.box[0] + s.box[2] &&
           h.y > s.box[1] &&
           h.y < s.box[1] + s.box[3] &&
-          h.y < player.y - 118,
+          h.y < player.y - 150,
       )
     )
       return patSelf();
     const spot = Object.keys(SPOTS).find((k) => {
       const q = SPOTS[k].box;
-      return h.x > q[0] - 4 && h.x < q[0] + q[2] + 4 && h.y > q[1] - 4 && h.y < q[1] + q[3] + 8;
+      return h.x > q[0] - 12 && h.x < q[0] + q[2] + 12 && h.y > q[1] - 14 && h.y < q[1] + q[3] + 18;
     });
     if (day.looking) return;
     if (spot) walkTo(...SPOTS[spot].stand, spot);
