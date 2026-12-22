@@ -2462,26 +2462,16 @@
     if (b) return b.fn();
     const h = toHome(m);
     if ((mode !== 'rush' && mode !== 'search') || mini) return;
-    if (
-      mode === 'search' &&
-      !day.looking &&
-      Math.abs(h.x - player.x) < 38 &&
-      h.y < player.y &&
-      h.y > player.y - 205 &&
-      !Object.values(SPOTS).some(
-        (s) =>
-          h.x > s.box[0] &&
-          h.x < s.box[0] + s.box[2] &&
-          h.y > s.box[1] &&
-          h.y < s.box[1] + s.box[3] &&
-          h.y < player.y - 150,
-      )
-    )
-      return patSelf();
     const spot = Object.keys(SPOTS).find((k) => {
       const q = SPOTS[k].box;
       return h.x > q[0] - 12 && h.x < q[0] + q[2] + 12 && h.y > q[1] - 14 && h.y < q[1] + q[3] + 18;
     });
+    const onSelf = Math.abs(h.x - player.x) < 42 && h.y < player.y && h.y > player.y - 205;
+    // You are tall enough to stand in front of things, so a place you haven't searched yet wins the click.
+    if (mode === 'search' && !day.looking && onSelf) {
+      const left = remaining();
+      if (!spot || day.checks[spot] || (left.length && left.every((p) => Logic.worn(p.spot)))) return patSelf();
+    }
     if (day.looking) return;
     if (spot) walkTo(...SPOTS[spot].stand, spot);
     else walkTo(h.x, h.y);
