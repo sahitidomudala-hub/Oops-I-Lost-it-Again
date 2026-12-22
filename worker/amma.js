@@ -25,8 +25,7 @@ const PLACES = {
 };
 const has = (text, word) => new RegExp(`\\b${word}s?\\b`, 'i').test(text);
 
-export const placesIn = (text) =>
-  Object.keys(PLACES).filter((spot) => PLACES[spot].some((word) => has(text, word)));
+export const placesIn = (text) => Object.keys(PLACES).filter((spot) => PLACES[spot].some((word) => has(text, word)));
 
 export function clean(text, max = LINES) {
   return String(text == null ? '' : text)
@@ -67,7 +66,11 @@ export function readMissing(list) {
 export function ammaPrompt(question, missing, habits) {
   const guess = placesIn(question);
   const facts = missing.map((m) => {
-    const said = guess.length ? (guess.includes(m.spot) ? ' Their guess is RIGHT for this one.' : ' Their guess is WRONG for this one.') : '';
+    const said = guess.length
+      ? guess.includes(m.spot)
+        ? ' Their guess is RIGHT for this one.'
+        : ' Their guess is WRONG for this one.'
+      : '';
     return `- ${ITEMS[m.item].name} (id "${m.item}"): put down while they were ${m.doing || 'half asleep'}. In plain sight for ${m.sight} seconds. Walked past it ${m.passed} times.${said}`;
   });
   return [
@@ -99,7 +102,8 @@ export function checkAmma(raw, missing, question) {
   if (say.length < 4) return { problem: 'Say something.' };
   const right = placesIn(question).filter((p) => missing.some((m) => m.spot === p));
   const leaked = placesIn(say).filter((p) => !right.includes(p));
-  if (leaked.length) return { problem: `You named a place (${leaked.join(', ')}). Hint at what they were doing, with no places.` };
+  if (leaked.length)
+    return { problem: `You named a place (${leaked.join(', ')}). Hint at what they were doing, with no places.` };
   const known = missing.some((m) => m.item === out.item);
   return { say, item: known ? out.item : missing[0].item };
 }
@@ -135,7 +139,9 @@ export function planPrompt(days, next) {
       role: 'system',
       content: `You are Amma, a teasing, loving South Indian mother who secretly plans her grown-up child's chaotic mornings in a game about noticing where you put things.
 Study how this player loses things. Find their weak spot, then plan ${next}'s interruptions to train exactly that.
-Chore ids you can use: ${Object.keys(CHORES).map((c) => `${c} (${CHORES[c].doing})`).join(', ')}.
+Chore ids you can use: ${Object.keys(CHORES)
+        .map((c) => `${c} (${CHORES[c].doing})`)
+        .join(', ')}.
 Reply with JSON only:
 {"weak": "<their weak spot, under 9 words, starting with You>",
  "say": "<you telling them what you noticed and what you planned, under 24 words, funny, true to the log>",
@@ -149,13 +155,22 @@ Use only what is in the log. Never make up an event or a number.`,
 
 export function checkPlan(raw, days) {
   const out = readJson(raw);
-  if (!out || !out.say || !Array.isArray(out.order)) return { problem: 'Reply with the JSON object only, with every field.' };
+  if (!out || !out.say || !Array.isArray(out.order))
+    return { problem: 'Reply with the JSON object only, with every field.' };
   const order = [...new Set(out.order)].filter((c) => typeof c === 'string' && Object.hasOwn(CHORES, c));
   if (order.length < 4) return { problem: 'order must list the chore ids given.' };
   const say = clean(out.say, 190);
   // A number she quotes has to be somewhere in the log.
-  const known = new Set(['1', '2', '3', '8', '30', ...days.flatMap((d) => [d.drops.length, ...d.drops.map((x) => x.passed)]).map(String)]);
-  if ((say.match(/\d+/g) || []).some((n) => !known.has(n))) return { problem: 'You used a number that is not in the log.' };
+  const known = new Set([
+    '1',
+    '2',
+    '3',
+    '8',
+    '30',
+    ...days.flatMap((d) => [d.drops.length, ...d.drops.map((x) => x.passed)]).map(String),
+  ]);
+  if ((say.match(/\d+/g) || []).some((n) => !known.has(n)))
+    return { problem: 'You used a number that is not in the log.' };
   const plan = { say, weak: clean(out.weak, 70), order };
   const c = out.call;
   if (c && c.question && c.right && Array.isArray(c.wrong) && c.wrong.length >= 2) {
@@ -171,7 +186,9 @@ export function checkPlan(raw, days) {
 export async function askChecked(run, messages, check) {
   let problem = '';
   for (let tries = 0; tries < 2; tries++) {
-    const raw = await run(problem ? [...messages, { role: 'user', content: `Not allowed: ${problem} Try again. JSON only.` }] : messages);
+    const raw = await run(
+      problem ? [...messages, { role: 'user', content: `Not allowed: ${problem} Try again. JSON only.` }] : messages,
+    );
     const out = check(raw);
     if (!out.problem) return { ...out, tries: tries + 1 };
     problem = out.problem;

@@ -127,6 +127,19 @@
     };
   }
 
+  // Amma may choose which chores come and when. She can't change how a day is built.
+  function applyPlan(plan, idea) {
+    if (!idea || !Array.isArray(idea.order)) return plan;
+    const real = idea.order.filter((c, i, a) => CHORES[c] && a.indexOf(c) === i);
+    const line = [
+      ...real,
+      ...plan.queue.filter((q) => q.kind === 'chore' && !q.again && !real.includes(q.spot)).map((q) => q.spot),
+    ];
+    const queue = plan.queue.map((q) => (q.kind === 'chore' && !q.again ? { kind: 'chore', spot: line.shift() } : q));
+    const first = queue.find((q) => q.kind === 'chore').spot;
+    return { ...plan, queue: queue.map((q) => (q.again ? { ...q, spot: first } : q)), idea };
+  }
+
   const LATE_PER_MISS = 2;
   function searchTime(plan, missed, mutters) {
     return Math.max(10, plan.search - missed * LATE_PER_MISS - mutters);
@@ -238,6 +251,7 @@
     chances,
     insight,
     losingType,
+    applyPlan,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Logic = api;

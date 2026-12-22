@@ -20,7 +20,15 @@ async function think(env, messages, check, max_tokens) {
     const started = Date.now();
     try {
       const out = await askChecked(
-        async (m) => textOf(await env.AI.run(model, { messages: m, max_tokens, temperature: 0.7, chat_template_kwargs: { enable_thinking: false } })),
+        async (m) =>
+          textOf(
+            await env.AI.run(model, {
+              messages: m,
+              max_tokens,
+              temperature: 0.7,
+              chat_template_kwargs: { enable_thinking: false },
+            }),
+          ),
         messages,
         check,
       );
@@ -49,7 +57,12 @@ async function amma(env, body) {
   let question = clean(body.question, 160);
   if (!question && typeof body.audio === 'string') question = await hear(env, body.audio);
   if (!question) return [422, { error: 'heard nothing' }];
-  const out = await think(env, ammaPrompt(question, missing, clean(body.habits, 200)), (raw) => checkAmma(raw, missing, question), 160);
+  const out = await think(
+    env,
+    ammaPrompt(question, missing, clean(body.habits, 200)),
+    (raw) => checkAmma(raw, missing, question),
+    160,
+  );
   return out ? [200, { ...out, heard: question }] : [503, { error: 'line busy', heard: question }];
 }
 
@@ -64,6 +77,8 @@ async function plan(env, body) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/hello')
+      return Response.json({ ok: true }, { headers: { 'Access-Control-Allow-Origin': '*' } });
     const route = { '/api/amma': amma, '/api/plan': plan }[url.pathname];
     if (!route) return env.ASSETS.fetch(request);
 

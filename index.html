@@ -25,12 +25,57 @@
         tabindex="0"
         aria-label="Oops, I Lost It Again. Walk with arrow keys, use Space to act, Q to say it out loud, R to retrace your steps."
       ></canvas>
+      <section id="call" role="dialog" aria-label="On the phone with Amma" hidden>
+        <header>
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50" fill="#ffb81c" />
+            <path d="M16 100c2-26 18-33 34-33s32 7 34 33z" fill="#7b4bb3" />
+            <path d="M30 100c0-20 26-24 54-14v14z" fill="#ef2d6d" />
+            <circle cx="50" cy="24" r="13" fill="#4a4152" />
+            <ellipse cx="50" cy="46" rx="26" ry="27" fill="#4a4152" />
+            <ellipse cx="50" cy="52" rx="21" ry="23" fill="#b9744a" />
+            <path d="M28 47c4-17 40-17 44 0-12-9-32-9-44 0z" fill="#4a4152" />
+            <circle cx="50" cy="42" r="3" fill="#d2201f" />
+            <circle cx="41" cy="53" r="2.8" fill="#2b1a3d" />
+            <circle cx="59" cy="53" r="2.8" fill="#2b1a3d" />
+            <path
+              class="mouth"
+              d="M42 63q8 7 16 0"
+              fill="none"
+              stroke="#2b1a3d"
+              stroke-width="2.6"
+              stroke-linecap="round"
+            />
+            <circle cx="28" cy="60" r="3" fill="#ffd84a" />
+            <circle cx="72" cy="60" r="3" fill="#ffd84a" />
+          </svg>
+          <div>
+            <h2>Amma</h2>
+            <p id="amma-status" aria-live="polite"></p>
+          </div>
+          <button type="button" id="amma-end">Hang up</button>
+        </header>
+        <div id="amma-talk" aria-live="polite"></div>
+        <div id="amma-quick" class="quick"></div>
+        <form id="amma-form">
+          <input
+            id="amma-text"
+            maxlength="140"
+            autocomplete="off"
+            placeholder="Amma, where did I put..."
+            aria-label="What you want to ask Amma"
+          />
+          <button type="submit" id="amma-ask">Ask</button>
+          <button type="button" id="amma-mic">Speak</button>
+        </form>
+      </section>
     </main>
     <p id="turn">Turn your phone sideways for a bigger flat.</p>
     <noscript>This game needs JavaScript.</noscript>
     <script src="js/logic.js"></script>
     <script src="js/art.js"></script>
     <script src="js/audio.js"></script>
+    <script src="js/amma.js"></script>
     <script src="js/game.js"></script>
   </body>
 </html>

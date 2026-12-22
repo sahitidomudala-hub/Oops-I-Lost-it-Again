@@ -60,3 +60,158 @@ canvas {
     display: block;
   }
 }
+
+main {
+  position: relative;
+}
+#call {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(520px, 94%);
+  height: fit-content;
+  max-height: 96%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: #fffaf0;
+  border-radius: 24px;
+  box-shadow: 0 0 0 100vmax rgba(43, 26, 61, 0.45);
+}
+#call[hidden] {
+  display: none;
+}
+#call header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#call header div {
+  flex: 1;
+  min-width: 0;
+}
+#call svg {
+  width: 76px;
+  flex: none;
+  border-radius: 50%;
+}
+#call h2 {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+#amma-status {
+  color: #54446a;
+  font-size: 16px;
+  line-height: 1.25;
+}
+#amma-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+#amma-talk p {
+  max-width: 88%;
+  padding: 9px 15px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+#amma-talk .me {
+  align-self: flex-end;
+  background: #2768d8;
+  color: #fff;
+}
+#amma-talk .amma {
+  align-self: flex-start;
+  background: #ffe27a;
+  font-size: 21px;
+  line-height: 1.3;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#amma-form {
+  display: flex;
+  gap: 8px;
+}
+#call button,
+#call input {
+  font: inherit;
+  min-height: 46px;
+  border: 0;
+  border-radius: 13px;
+}
+#call input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  color: inherit;
+  background: #f0e8f2;
+}
+#call button {
+  padding: 0 16px;
+  background: #ef2d6d;
+  color: #fff;
+  cursor: pointer;
+}
+#call .quick button {
+  background: #f0e8f2;
+  color: #2b1a3d;
+}
+#call #amma-mic {
+  background: #2768d8;
+}
+#call #amma-end {
+  background: #2b1a3d;
+}
+#call button:disabled,
+#call input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#call :focus-visible {
+  outline: 3px solid #2768d8;
+  outline-offset: 2px;
+}
+#call[data-mood='listening'] svg {
+  box-shadow: 0 0 0 6px #2768d866;
+}
+#call[data-mood='thinking'] svg {
+  animation: nod 0.7s ease-in-out infinite alternate;
+}
+#call[data-mood='talking'] .mouth {
+  animation: talk 0.18s linear 14 alternate;
+  transform-origin: 50px 64px;
+}
+@keyframes nod {
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes talk {
+  to {
+    transform: scaleY(1.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #call * {
+    animation: none !important;
+  }
+}
+@media (max-height: 460px) {
+  #call {
+    gap: 8px;
+    padding: 12px;
+  }
+  #call svg {
+    width: 52px;
+  }
+  #amma-talk .amma {
+    font-size: 18px;
+  }
+}

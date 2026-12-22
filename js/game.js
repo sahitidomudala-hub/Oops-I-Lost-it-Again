@@ -49,9 +49,36 @@
     return { x, y, dir: 'down', moving: false, walk: 0, carry: [], busy: false, mood: 'calm', specs: false };
   }
 
+  // After each day Amma studies the log and plans the next one while you watch the CCTV.
+  let idea = null;
+  function askForPlan() {
+    const n = day.plan.n + 1,
+      mine = [...history, day];
+    idea = { forDay: n, waiting: Amma.online };
+    const days = mine.map((d) => ({
+      name: d.name,
+      caught: d.caught,
+      drops: d.drops.map((x) => ({
+        item: x.item,
+        chore: x.chore,
+        said: x.said,
+        busy: x.alerts > 0,
+        found: !!x.taken,
+        passed: x.passed,
+      })),
+    }));
+    Amma.plan(days, Logic.DAYS[(n - 1) % 7]).then((p) => {
+      if (!idea || idea.forDay !== n || mine[0] !== (history[0] || day)) return;
+      idea = p.failed ? { forDay: n } : { ...p, forDay: n };
+      // Still reading the card? Then today can still change.
+      if (idea.say && mode === 'card' && day.plan.n === n)
+        ((day.plan = Logic.applyPlan(day.plan, idea)), (day.queue = day.plan.queue.slice()));
+    });
+  }
+
   function openDay(n) {
     const rand = Logic.rng(seed + n * 7919),
-      plan = Logic.dayPlan(n, rand);
+      plan = Logic.applyPlan(Logic.dayPlan(n, rand), idea && idea.forDay === n ? idea : null);
     day = {
       plan,
       rand,
@@ -74,6 +101,8 @@
       checks: {},
       wrong: 0,
       mutters: 0,
+      calls: 0,
+      hint: null,
       sayWait: 0,
       retraced: false,
       ghost: null,
@@ -303,7 +332,8 @@
     }
     if (g.game === 'mash') mini.need = 5;
     if (g.game === 'amma') {
-      const q = AMMA[Math.floor(day.rand() * AMMA.length)];
+      const c = day.plan.idea && day.plan.idea.call,
+        q = c ? [c.question, c.right, c.wrong] : AMMA[Math.floor(day.rand() * AMMA.length)];
       mini.prompt = q[0];
       swap(q[1], q[2]);
     }
@@ -572,7 +602,39 @@
     note('Following yourself. You stopped at each glowing step.', 4);
     Sound.play('tape');
   }
+  const MANY = ['keys', 'buds', 'specs'];
+  function callAmma() {
+    if (mode !== 'search' || day.looking || !remaining().length || Amma.onCall) return;
+    if (!Amma.online) return retrace();
+    path = [];
+    goal = null;
+    keys = {};
+    Sound.music(false);
+    Sound.play('amma');
+    Amma.open({
+      missing: remaining().map((p) => ({
+        item: p.item,
+        name: ITEMS[p.item].name,
+        many: MANY.includes(p.item),
+        spot: p.spot,
+        chore: p.chore,
+        sight: p.sight,
+        passed: p.passed,
+      })),
+      habits: history.map((d) => `${d.name}: noticed ${d.noticed} of ${Logic.chances(d)} put-downs`).join('; '),
+      onAnswer: (a) => {
+        day.searchLeft -= 3;
+        day.calls++;
+        day.hint = a;
+      },
+      onClose: () => {
+        canvas.focus();
+        if (day.hint) note(`Amma: “${day.hint.say}”`, 9);
+      },
+    });
+  }
   function updateSearch(dt) {
+    if (Amma.onCall) return; // the cab waits while you're on the phone
     const before = Math.ceil(day.searchLeft);
     day.searchLeft -= dt;
     if (day.searchLeft < 8 && Math.ceil(day.searchLeft) !== before) Sound.play('tick');
@@ -603,6 +665,7 @@
     Sound.music(false);
     Sound.play(caught ? 'win' : 'lose');
     day.score = Logic.score(day);
+    askForPlan();
     says = [];
     toast = null;
     player.mood = caught ? 'happy' : 'panic';
@@ -662,6 +725,7 @@
   }
   function restart(useDaily) {
     history = [];
+    idea = null;
     endless = false;
     daily = useDaily;
     seed = useDaily ? DAILY_SEED : Math.floor(Math.random() * 1e9);
@@ -852,12 +916,14 @@
     rr(ctx, 356, 12, wide, 48, 15, C.paper);
     checklist(390, 35, 1, (k) => (search ? day.got[k] && 'ok' : day.hold[k] != null && 'ok'));
     if (search) {
-      button(1000, 12, 212, 46, day.retraced ? 'Steps retraced' : 'Retrace steps (R)', retrace, {
-        size: 20,
-        off: day.retraced,
-        fill: '#2768d8',
-        shade: '#1b4a9e',
-      });
+      if (Amma.online) button(1000, 12, 212, 46, 'Call Amma (E)', callAmma, { size: 21, off: !remaining().length });
+      else
+        button(1000, 12, 212, 46, day.retraced ? 'Steps retraced' : 'Retrace steps (R)', retrace, {
+          size: 20,
+          off: day.retraced,
+          fill: '#2768d8',
+          shade: '#1b4a9e',
+        });
     } else if (day.plan.can.say)
       button(976, 12, 236, 46, 'Say it out loud (Q)', sayIt, { size: 20, off: day.sayWait > 0.5 });
     if (toast) {
@@ -967,17 +1033,35 @@
     1: ['Catch the cab with everything', ''],
     2: [
       'New habit: say it out loud',
-      'See yourself putting something down? Press Q to say where. It stays marked when the cab comes.',
+      'Put something down? Press Q to say where. It stays marked.',
     ],
     3: [
       'New habit: the key bowl',
-      'Put things in the bowl by the door and they stay safe, but the walk takes time. New today: your glasses.',
+      'Leave things in the bowl by the door and they stay safe. New today: your glasses.',
     ],
     4: [
       'New problem: you move things too',
       'Go back to a place and you may carry your things off again. Miss the cab and the week ends.',
     ],
   };
+  // Something Amma really said, from the model.
+  function quote(x, y, w, h, s) {
+    rr(ctx, x, y, w, h, 16, '#ffe27a');
+    const cy = y + h / 2;
+    oval(ctx, x + 40, cy, 29, 29, '#7b4bb3');
+    oval(ctx, x + 40, cy - 21, 9, 8, '#4a4152');
+    oval(ctx, x + 40, cy - 5, 18, 18, '#4a4152');
+    oval(ctx, x + 40, cy, 14, 16, '#b9744a');
+    oval(ctx, x + 40, cy - 8, 2.2, 2.2, '#d2201f');
+    oval(ctx, x + 35, cy, 2, 2.4, C.ink);
+    oval(ctx, x + 45, cy, 2, 2.4, C.ink);
+    let size = 20,
+      lines = wrap(ctx, s, w - 100, size);
+    while (lines.length * size * 1.2 > h - 10 && size > 14) lines = wrap(ctx, s, w - 100, --size);
+    lines.forEach((l, i) =>
+      text(ctx, l, x + 82, cy + (i - (lines.length - 1) / 2) * size * 1.2, size, C.ink, { align: 'left', w: 600 }),
+    );
+  }
   function drawSteps() {
     const steps = [
       ['Grab your things', 'Yellow bubbles', '#ffe27a'],
@@ -1028,8 +1112,12 @@
     if (n === 1) drawSteps();
     else {
       wrap(ctx, c[1], 520, 24).forEach((l, i) => text(ctx, l, 638, 324 + i * 32, 24, '#54446a', { w: 600 }));
-      const n2 = day.plan.items.length;
-      day.plan.items.forEach((it, i) => item(ctx, it, 638 + (i - (n2 - 1) / 2) * 66, 444, 1.5));
+      if (idea && idea.forDay === n && (idea.say || idea.waiting))
+        quote(364, 396, 548, 78, idea.say || 'Amma is planning your day...');
+      else {
+        const n2 = day.plan.items.length;
+        day.plan.items.forEach((it, i) => item(ctx, it, 638 + (i - (n2 - 1) / 2) * 66, 444, 1.5));
+      }
     }
     ctx.restore();
     button(
@@ -1210,6 +1298,7 @@
           secs >= 3
             ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${d.passed && !head ? `, and you walked past ${many ? 'them' : 'it'} ${d.passed === 1 ? 'once' : `${d.passed} times`}` : ''}.`
             : '';
+      drawCaught(cam, sp, d.item, Math.min(1, (s.t - CLIP) * 6), line, d.said ? doing : doing + sat, d.said);
       if (d.focus && !d.said) {
         // Not just the character: this is where the player was pointing.
         const mx = Math.max(30, Math.min(W - 190, (d.focus.x - cam.vx) * cam.z)),
@@ -1235,10 +1324,9 @@
         );
         ctx.stroke();
         ctx.restore();
-        rr(ctx, mx + 30, my + 14, 142, 32, 9, '#fff');
-        text(ctx, 'You were here', mx + 101, my + 30, 19, C.ink);
+        rr(ctx, mx + 30, my + 14, 126, 32, 9, '#fff');
+        text(ctx, 'Your cursor', mx + 93, my + 30, 19, C.ink);
       }
-      drawCaught(cam, sp, d.item, Math.min(1, (s.t - CLIP) * 6), line, d.said ? doing : doing + sat, d.said);
     } else text(ctx, 'Click to skip', 1250, 690, 18, '#eafff0', { align: 'right', w: 600 });
     buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => (s.frozen || s.t > 0.4) && nextClip() });
   }
@@ -1443,7 +1531,7 @@
       c.save();
       c.translate(270, 262);
       c.rotate((i / 18) * 6.283);
-      rr(c, 162, -5, 24, 10, 5, 'rgba(255,255,255,.55)');
+      rr(c, 160, -4, 16, 8, 4, 'rgba(255,255,255,.55)');
       c.restore();
     }
     const me = newPlayer(0, 0);
@@ -1463,10 +1551,10 @@
     c.fillStyle = C.paper;
     c.fillRect(0, 392, 540, 150);
     c.restore();
-    text(c, 'When I lose things, I am', 270, 50, 25, '#fff', { w: 600 });
+    text(c, 'When I lose things, I am', 270, 78, 25, '#fff', { w: 600 });
     text(c, name, 270, 426, 42, C.ink, { max: 480 });
     wrap(c, why, 470, 21).forEach((l, i) => text(c, l, 270, 462 + i * 25, 21, '#54446a', { w: 600 }));
-    text(c, TITLE, 270, 82, 19, '#ffe27a');
+    text(c, TITLE, 270, 45, 21, '#ffe27a');
     c.restore();
   }
   function saveCard() {
@@ -1516,6 +1604,8 @@
       w: 600,
       max: 580,
     });
+    if (idea && idea.say && idea.forDay === day.plan.n + 1)
+      quote(636, y + 60, 588, Math.min(92, 604 - y - 60), idea.say);
     const over = endless && !day.caught,
       by = 622;
     const row = [
@@ -1560,6 +1650,7 @@
       setMode('search');
       player.mood = 'calm';
       if (!remaining().length) speak('Everything on me. Go go go!');
+      else if (day.plan.n === 1 && Amma.online) note('Can’t remember? Call Amma. She knows what you were doing.', 6);
     } else if (mode === 'cab') {
       day.plan.items.forEach((k, i) => {
         const t = 1.2 + i * 0.3;
@@ -1727,7 +1818,7 @@
   };
   addEventListener('keydown', (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || Amma.onCall) return;
     if (MAP[k]) {
       keys[MAP[k]] = true;
       e.preventDefault();
@@ -1740,6 +1831,7 @@
     if (k === 'm') Sound.toggle();
     if (k === 'q') sayIt();
     if (k === 'r') retrace();
+    if (k === 'e') callAmma();
     if (mini && mini.options && '123'.includes(k)) tapMini(+k - 1);
     if (k === ' ' || k === 'Enter') {
       e.preventDefault();

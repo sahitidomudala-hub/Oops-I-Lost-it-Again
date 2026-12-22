@@ -66,3 +66,20 @@ test('the losing type is counted from the week', () => {
   assert.equal(L.losingType(week({ noticed: 5 }, Array(5).fill(drop('sofa', { said: true }))))[0], 'The Narrator');
   assert.equal(L.losingType(week({}, []))[0], 'The Suspiciously Tidy One');
 });
+
+test('Amma can reorder chores but never break a day', () => {
+  for (let n = 2; n <= 6; n++) {
+    const plan = L.dayPlan(n, L.rng(n));
+    const out = L.applyPlan(plan, { order: ['sofa', 'sofa', 'table', 'garage', 'iron'] });
+    assert.equal(out.queue.length, plan.queue.length);
+    assert.deepEqual(
+      out.queue.map((q) => q.kind),
+      plan.queue.map((q) => q.kind),
+    );
+    const chores = out.queue.filter((q) => q.kind === 'chore' && !q.again).map((q) => q.spot);
+    assert.deepEqual(chores.slice(0, 3), ['sofa', 'table', 'iron']);
+    assert.equal(new Set(chores).size, chores.length);
+  }
+  const plan = L.dayPlan(2, L.rng(2));
+  assert.equal(L.applyPlan(plan, { failed: 1 }), plan);
+});
