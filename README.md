@@ -12,19 +12,30 @@ I lose small things around the house all the time. My glasses turn up on top of 
 
 ## How the game plays
 
-| Part of the morning | What it feels like in real life | What you do about it |
-| --- | --- | --- |
-| **The rush** | You collect your things while the milk boils over, Amma calls and the laptop wants an OTP. Every chore needs your hands, so whatever you were holding gets put down there. The game never announces it. | Watch your own hands |
-| **"Your cab is here!"** | Everything you put down disappears from view. You have a few seconds to find it all. | Remember, or retrace your steps |
-| **CCTV** | Grainy footage shows you putting your wallet in the fridge while fighting the fridge door. | Laugh, then learn your habit |
-| **The round report** | One true sentence about how you lose things, worked out from what you just did. | Beat yesterday's number |
+1. **Collect your things** before the cab comes. A checklist ticks them off.
+2. **Chores interrupt you.** Each one needs your hands, so your character quietly puts something down. The game never tells you.
+3. **The cab arrives** and the ticks turn into question marks. Everything you put down has vanished from view.
+4. **Call Amma** if you can't remember. Ask in your own words, by voice or typing.
+5. **CCTV shows the moment you did it:** what you were doing, where your cursor was, how long the thing sat in plain sight and how often you walked past it.
 
-Each day adds a habit that helps in real life:
+Monday shows the problem. Tuesday adds a habit, **say it out loud**. Wednesday adds another, **the key bowl by the door**. The week ends with your "losing type" and one habit to try at home, picked from what caught you out most. From Thursday you also start moving your own things without noticing, until you miss the cab.
 
-- **Monday:** no help except retracing your steps.
-- **Tuesday, say it out loud:** notice yourself putting something down, say where, and it stays marked.
-- **Wednesday, the key bowl:** one fixed home by the door. It is always safe, but the walk costs time.
-- **Thursday onwards:** you start picking things back up and moving them without noticing. Play until you miss the cab.
+## What the AI does
+
+Amma is a language model with a job in the game, not a chatbot on the side.
+
+- **She jogs your memory.** She gets the real log of your morning: what you were doing when you put each thing down, how long it was in view and how often you passed it. She asks the question that makes you remember. She doesn't tell you the place.
+- **She hears you.** Press Speak and a speech model turns your question into text.
+- **She plans your next day.** While you watch the CCTV she studies the log, names your weak spot, puts the chores that catch you out first, and writes the question she'll ring you with.
+
+**The game never trusts her answers blindly** (`worker/amma.js`):
+
+- A hint that names any hiding place is sent back to the model with the reason. This also stops her inventing a place.
+- She may confirm a place only if you guessed it correctly. The rules check the guess, not the model.
+- A plan may only use real chores, and every day still follows the same rules. A plan that quotes a number missing from the log is refused.
+- If a model fails twice, the next one is tried. If they all fail, the game says the line is busy and offers "retrace your steps". It never shows a written line as if the AI had said it.
+
+Models, all on the Cloudflare Workers AI free allowance: Gemma 4 26B for Amma, Llama 3.1 8B as her backup, and Whisper large v3 turbo for speech. Her voice is your browser's own speech. The game uses no API keys.
 
 ## Controls
 
@@ -34,7 +45,8 @@ Each day adds a habit that helps in real life:
 | Do a chore, search a place | Click it | Stop next to it, then Space |
 | Answer choices | Click | 1, 2, 3 |
 | Say it out loud | Button | Q |
-| Retrace steps | Button | R |
+| Call Amma | Button | E |
+| Retrace steps (when Amma can't be reached) | Button | R |
 | Sound on or off | Button | M |
 
 ## Scoring
@@ -45,23 +57,27 @@ Each day adds a habit that helps in real life:
 
 There is no hand-made puzzle file. Each day is generated from a seed, and pressing **Play** gives everyone the same week on the same date, so results can be compared. **New week** is random.
 
-`npm test` checks 2,700 generated days: every item appears once, every pickup is followed by a chore, and chores don't repeat except for the planned Thursday revisit. It also checks that the round report only says things that are true of the round.
+`npm test` checks 2,700 generated days: every item appears once, every pickup is followed by a chore, and chores don't repeat except for the planned Thursday revisit. It also checks that the reports only say things that are true of your play, and that Amma's bad answers are refused.
 
 ## Tech
 
-Plain JavaScript and one canvas, with no libraries and no build step. All art is drawn in code and all sound is synthesised in the browser. No AI model runs in the game. It was built with help from Claude.
+Plain JavaScript, one canvas and one small Cloudflare Worker, with no libraries and no build step. All art is drawn in code and all sound is synthesised in the browser. It was built with help from Claude.
 
 ```
-js/logic.js   rules, day generator, scoring, round report (tested)
-js/art.js     the flat, the items, the character
-js/audio.js   music and sound effects
-js/game.js    walking, chores, search, CCTV, screens, input
+js/logic.js      rules, day generator, scoring, reports (tested)
+js/art.js        the flat, the items, the character
+js/audio.js      music and sound effects
+js/amma.js       the phone call: text, microphone, her voice
+js/game.js       walking, chores, search, CCTV, screens, input
+worker/amma.js   Amma's prompts and the checks on her answers (tested)
+worker/index.js  the server: two small endpoints and the models
 ```
 
-To run it locally, open `index.html`.
+To run it without the AI, open `index.html`. To run it all, use `npx wrangler dev` with a free Cloudflare account.
 
 ## Known limits
 
+- Amma shares one free daily allowance between all players. When it runs out she stops answering until the next day, and the game carries on.
 - On a phone it plays best in landscape.
 - The flat has one layout. What changes is where your things end up.
 - Your best score is saved only in your own browser.
