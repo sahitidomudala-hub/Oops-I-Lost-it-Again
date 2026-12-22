@@ -844,14 +844,16 @@
   let pops = [],
     shake = 0;
   function pop(s, fill, it) {
-    pops = [{ s, fill, it, t: 0 }];
+    // big words stay clear of what you are saying
+    const bubble = toScreen(player.x, player.y - 205)[1];
+    pops = [{ s, fill, it, t: 0, y: bubble > 90 && bubble < 330 ? 535 : 200 }];
     shake = 0.3;
   }
   function drawPops() {
     for (const p of pops) {
       const k = Math.min(1, p.t * 7),
         size = 104 * (1.5 - 0.5 * k),
-        y = 215 - Math.max(0, p.t - 0.9) * 260;
+        y = p.y - Math.max(0, p.t - 0.9) * 260;
       ctx.globalAlpha = Math.min(1, (1.35 - p.t) * 4);
       for (let i = 0; i < 14; i++) {
         const a = i * 0.449 + p.t * 0.6,
@@ -1280,7 +1282,7 @@
     for (const p of remaining())
       if (p.said || p.seen) {
         const s = Logic.worn(p.spot)
-            ? [player.x + 56, player.y - 172]
+            ? [player.x + 72, player.y - 205]
             : [SPOTS[p.spot].put[0], Math.max(106, SPOTS[p.spot].box[1] - 18)],
           b = Math.sin(T * 5) * 3;
         rr(ctx, s[0] - 22, s[1] - 22 + b, 46, 46, 4, 'rgba(60,20,50,.25)');
@@ -2183,7 +2185,8 @@
         shade: '#1b4a9e',
       }),
     );
-    text(ctx, home.asked ? 'Seen them yet? Click them.' : 'Your turn to ask the questions.', 640, 612, 25, '#fff');
+    plate(430, 586, 420, 44, 14, C.ink);
+    text(ctx, home.asked ? 'Seen them yet? Click them.' : 'Your turn to ask the questions.', 640, 609, 24, '#fff');
   }
 
   // A square card, drawn on the report and saved as a picture.
