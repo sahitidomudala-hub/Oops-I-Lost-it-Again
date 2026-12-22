@@ -1,0 +1,136 @@
+// Pure game rules: no canvas, no audio. Runs in the browser and in Node tests.
+(function (root) {
+  const ITEMS = {
+    keys: { name: 'keys', from: 'door', ask: 'Keys are in the lock' },
+    wallet: { name: 'wallet', from: 'wardrobe', ask: "Wallet, yesterday's jeans" },
+    id: { name: 'ID card', from: 'washer', ask: 'ID card is in the wash!' },
+    buds: { name: 'earphones', from: 'desk', ask: 'Earphones are charged' },
+    specs: { name: 'glasses', from: 'bed', ask: 'Glasses are on the bed' },
+  };
+
+  // Every chore needs your hands, so whatever you were holding goes down there.
+  const CHORES = {
+    stove: { ask: 'Milk is boiling over!', game: 'needle', prompt: 'Turn it off in the green', doing: 'saving the milk' },
+    sofa: { ask: 'Amma is calling', game: 'amma', prompt: '', doing: 'on the phone with Amma' },
+    fridge: { ask: 'Fridge door is beeping', game: 'mash', prompt: 'Shove it shut!', doing: 'fighting the fridge door' },
+    plant: { ask: 'Tulsi needs water', game: 'needle', prompt: 'Stop pouring in the green', doing: 'watering the tulsi' },
+    iron: { ask: 'Iron is still on!', game: 'mash', prompt: 'Yank the plug!', doing: 'unplugging the iron' },
+    pooja: { ask: 'Diya went out', game: 'needle', prompt: 'Strike the match in the green', doing: 'lighting the diya' },
+    basket: { ask: 'Red sock in the whites!', game: 'mash', prompt: 'Dig it out!', doing: 'digging for a red sock' },
+    table: { ask: 'Laptop wants an OTP', game: 'otp', prompt: '', doing: 'typing an OTP' },
+  };
+
+  const WHERE = {
+    stove: 'next to the milk pan', sofa: 'between the sofa cushions', fridge: 'in the fridge',
+    plant: 'in the tulsi pot', iron: 'on the ironing board', pooja: 'beside the diya',
+    basket: 'in the laundry basket', table: 'under the newspaper', bowl: 'in the bowl',
+    door: 'in the door', wardrobe: 'in the wardrobe', washer: 'in the washing machine',
+    desk: 'on the desk', bed: 'on the bed',
+  };
+
+  const AMMA = [
+    ['Did you eat?', 'Yes, Amma', ['Who is this?', 'Wrong number']],
+    ['Did you drink water?', 'Two glasses', ['New phone', 'No comment']],
+    ['Why is your voice like that?', 'Just woke up', ['OTP is 4718', 'Unsubscribe']],
+    ['Is it raining there?', 'No, sunny', ['Blue', 'Tuesday']],
+    ['Did you call your uncle?', 'Calling tonight', ['Which planet?', 'Skip ad']],
+  ];
+
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(list, rand) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Day settings. n starts at 1.
+  function dayPlan(n, rand) {
+    const count = Math.min(5, n + 2);
+    const items = ['keys', 'wallet', 'id', 'buds', 'specs'].slice(0, count);
+    const gets = shuffle(items, rand).map((item) => ({ kind: 'get', item, spot: ITEMS[item].from }));
+    const chores = shuffle(Object.keys(CHORES), rand).map((spot) => ({ kind: 'chore', spot }));
+    const queue = [];
+    // Pick up, get interrupted, repeat. Leftover chores pile up at the end.
+    while (gets.length) {
+      queue.push(gets.shift());
+      queue.push(chores.shift());
+    }
+    const extra = n === 1 ? 1 : 2;
+    queue.push(...chores.slice(0, extra));
+    return {
+      n,
+      name: DAYS[(n - 1) % 7],
+      items,
+      queue,
+      rush: [44, 50, 56][n - 1] || 52,
+      together: n >= 4 ? 3 : 2,
+      ring: Math.max(9, 14 - n),
+      search: Math.max(17, 20 + count - Math.max(0, n - 3)),
+      can: { retrace: true, say: n >= 2, bowl: n >= 3 },
+    };
+  }
+
+  const LATE_PER_MISS = 2;
+  function searchTime(plan, missed, mutters) {
+    return Math.max(10, plan.search - missed * LATE_PER_MISS - mutters);
+  }
+
+  function score(day) {
+    return (
+      day.collected * 100 + day.choresDone * 20 + day.noticed * 50 +
+      (day.caught ? 200 + Math.round(day.secondsLeft) * 10 : 0)
+    );
+  }
+
+  // One true sentence about how this player loses things, plus supporting facts.
+  function insight(day, previous) {
+    const d = day.drops;
+    const n = d.length;
+    const facts = [];
+    if (!n) {
+      return { head: day.banked ? 'Nothing went missing. The bowl did the remembering.' : 'You put nothing down today. Your chores noticed.', facts };
+    }
+    const things = (k) => (k === 1 ? '1 thing' : `${k} things`);
+    const busy = d.filter((x) => x.alerts > 0).length;
+    const held = d.reduce((s, x) => s + x.held, 0) / n;
+    const unseen = d.filter((x) => !x.said).length;
+    let head;
+    if (previous && previous.drops.length && day.noticed / day.total > previous.noticed / previous.total) {
+      head = `${previous.name} you caught yourself ${previous.noticed} of ${previous.total} times. Today, ${day.noticed} of ${day.total}.`;
+    } else if (unseen && unseen === n && busy >= 2) {
+      head = `${busy} of the ${things(n)} you put down vanished while something else was ringing.`;
+    } else if (unseen) {
+      head = `You put down ${things(n)} and ${unseen === n ? 'said nothing about any of it' : `let ${unseen} slip by`}.`;
+    } else {
+      head = `You put down ${things(n)} and noticed every time.`;
+    }
+    facts.push(`You held each thing for about ${held.toFixed(1)} seconds before letting go.`);
+    const checks = Object.entries(day.checks).sort((a, b) => b[1] - a[1])[0];
+    if (checks && checks[1] > 1 && !d.some((x) => x.spot === checks[0])) {
+      facts.push(`You checked the same empty place ${checks[1]} times.`);
+    } else if (day.wrong) {
+      facts.push(`You looked in ${day.wrong} wrong ${day.wrong === 1 ? 'place' : 'places'}.`);
+    } else if (day.collected === day.total) {
+      facts.push('You never looked in a wrong place.');
+    }
+    if (day.missed) facts.push(`${day.missed} missed ${day.missed === 1 ? 'chore' : 'chores'} made you ${day.missed * LATE_PER_MISS} seconds later.`);
+    return { head, facts };
+  }
+
+  const api = { ITEMS, CHORES, WHERE, AMMA, DAYS, LATE_PER_MISS, rng, shuffle, dayPlan, searchTime, score, insight };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.Logic = api;
+})(this);
