@@ -1454,7 +1454,7 @@
       );
   }
   const CARDS = {
-    2: ['New habit: say it out loud', 'Put something down? Press Q to say where. It stays marked.'],
+    2: ['New habit: say it out loud', 'Put something down? Hit “Say it out loud” right away. It stays marked.'],
     3: ['New habit: the key bowl', 'Leave things in the bowl by the door and they stay safe. New today: your glasses.'],
     4: [
       'New problem: you move things too',
@@ -1466,12 +1466,14 @@
     rr(ctx, x, y, w, h, 16, '#ffe27a');
     const cy = y + h / 2;
     oval(ctx, x + 40, cy, 29, 29, '#7b4bb3');
-    oval(ctx, x + 40, cy - 21, 9, 8, '#4a4152');
-    oval(ctx, x + 40, cy - 5, 18, 18, '#4a4152');
-    oval(ctx, x + 40, cy, 14, 16, '#b9744a');
-    oval(ctx, x + 40, cy - 8, 2.2, 2.2, '#d2201f');
-    oval(ctx, x + 35, cy, 2, 2.4, C.ink);
-    oval(ctx, x + 45, cy, 2, 2.4, C.ink);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + 40, cy, 29, 0, 7);
+    ctx.clip();
+    ctx.translate(x + 40, cy + 84);
+    ctx.scale(0.6, 0.6);
+    Art.person(ctx, { ...newPlayer(0, 0), amma: true, mood: 'happy' }, { t: T });
+    ctx.restore();
     let size = 20,
       lines = wrap(ctx, s, w - 100, size);
     while (lines.length * size * 1.2 > h - 10 && size > 14) lines = wrap(ctx, s, w - 100, --size);
