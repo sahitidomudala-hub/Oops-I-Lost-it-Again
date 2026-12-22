@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import worker from '../worker/index.js';
+import { checkAmma } from '../worker/amma.js';
 
 const missing = [
   { item: 'keys', spot: 'fridge', chore: 'fridge', sight: 20, passed: 2 },
@@ -58,7 +59,7 @@ test('a place she makes up is refused too, and the next model is tried', async (
 test('she may confirm a place only when the player guessed it right', async () => {
   const good = await call('/api/amma', { question: 'is it in the fridge?', missing }, [say('Yes, the fridge! Go!')]);
   assert.equal(good.out.say, 'Yes, the fridge! Go!');
-  assert.match(good.asked[0].input.messages[1].content, /RIGHT/);
+  assert.match(good.asked[0].input.messages[1].content, /guessed the right place/);
   const bad = await call('/api/amma', { question: 'is it on the bed?', missing }, [
     say('Yes, the bed!'),
     say('Yes, the bed!'),
