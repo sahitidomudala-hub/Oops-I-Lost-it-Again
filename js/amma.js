@@ -76,7 +76,7 @@
     $('amma-talk').replaceChildren();
     $('call').hidden = false;
     busy(false);
-    status('Ask her anything. Each answer costs 3 seconds.');
+    status('The cab waits while you talk. Ask her anything.');
     const quick = $('amma-quick');
     quick.replaceChildren(
       ...details.missing.slice(0, 3).map((m) => {
@@ -113,7 +113,8 @@
       line('amma', r.say);
       status('Ask again, or hang up and go look.', 'talking');
       speak(r.say);
-      mine.onAnswer(r);
+      const clue = mine.onAnswer(r);
+      if (clue) line('clue', clue);
     } else if (r.failed === 422) status("She couldn't hear you. Try again, or type it.");
     else {
       online = false;

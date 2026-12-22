@@ -20,8 +20,10 @@ const PLACES = {
   door: ['door', 'lock'],
   bed: ['bed', 'pillow', 'blanket'],
   desk: ['desk'],
+  shelf: ['bookshelf', 'book'],
   wardrobe: ['wardrobe', 'cupboard'],
   washer: ['washing machine'],
+  rooms: ['living room', 'bedroom', 'hall', 'room'],
 };
 const has = (text, word) => new RegExp(`\\b${word}s?\\b`, 'i').test(text);
 

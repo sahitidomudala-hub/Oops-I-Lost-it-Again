@@ -124,6 +124,13 @@ main {
   background: #2768d8;
   color: #fff;
 }
+#amma-talk .clue {
+  align-self: center;
+  background: none;
+  color: #22915a;
+  font-weight: 800;
+  text-align: center;
+}
 #amma-talk .amma {
   align-self: flex-start;
   background: #ffe27a;
@@ -210,6 +217,13 @@ main {
   }
   #call svg {
     width: 52px;
+  }
+  #amma-talk .clue {
+    align-self: center;
+    background: none;
+    color: #22915a;
+    font-weight: 800;
+    text-align: center;
   }
   #amma-talk .amma {
     font-size: 18px;
