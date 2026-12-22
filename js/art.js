@@ -18,7 +18,7 @@
     desk: { label: 'Desk', stand: [812, 266], put: [856, 158], box: [728, 120, 170, 120] },
     pooja: { label: 'Pooja shelf', stand: [926, 266], put: [990, 142], box: [916, 60, 90, 180] },
     wardrobe: { label: 'Wardrobe', stand: [1078, 266], put: [1078, 170], box: [1022, 44, 114, 196] },
-    plant: { label: 'Tulsi pot', stand: [1156, 284], put: [1216, 196], box: [1158, 110, 88, 140] },
+    plant: { label: 'Tulsi pot', stand: [1146, 284], put: [1212, 188], box: [1158, 110, 88, 140] },
     table: { label: 'Dining table', stand: [250, 536], put: [330, 418], box: [170, 372, 200, 136] },
     sofa: { label: 'Sofa', stand: [620, 536], put: [700, 446], box: [520, 398, 240, 112] },
     iron: { label: 'Ironing board', stand: [906, 664], put: [836, 552], box: [796, 520, 170, 116] },

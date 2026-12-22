@@ -332,7 +332,7 @@
     const v = ctx.createRadialGradient(640, 360, 300, 640, 360, 760); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.65)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
     if (Math.floor(T * 2) % 2 || s.frozen) oval(ctx, 44, 42, 9, 9, '#ff3b30'); const sec = Math.floor(f.clock * 60) % 60; text(ctx, `CCTV, ${day.name} 08:${String(Math.floor(f.clock % 60)).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 64, 43, 26, '#eafff0', { align: 'left' });
     if (s.frozen) {
-      const px = (sp[0] - vx) * z, py = (sp[1] - vy) * z, k = Math.min(1, (s.t - CLIP) * 6); ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(px, py, 62 + (1 - k) * 160, 54 + (1 - k) * 140, -0.15, 0, 6.283 * k); ctx.stroke();
+      const px = (sp[0] - vx) * z, py = (sp[1] - vy) * z, k = Math.min(1, (s.t - CLIP) * 6); oval(ctx, px, py, 56 * k, 48 * k, 'rgba(255,250,240,.82)'); item(ctx, d.item, px, py, z * 1.15); ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(px, py, 62 + (1 - k) * 160, 54 + (1 - k) * 140, -0.15, 0, 6.283 * k); ctx.stroke();
       const name = ITEMS[d.item].name, line = d.said ? `${cap(name)} ${WHERE[d.spot]}. This time you noticed.` : `Oops. You put your ${name} ${WHERE[d.spot]}.`; ctx.fillStyle = 'rgba(20,10,30,.88)'; ctx.fillRect(0, 566, W, 154); text(ctx, line, 640, 618, 46, d.said ? '#b9f5c6' : '#fff', { max: 1200 }); text(ctx, `You were ${CHORES[d.chore].doing}.`, 640, 672, 28, C.marigold, { w: 600 });
     } else text(ctx, 'Click to skip', 1250, 690, 18, '#eafff0', { align: 'right', w: 600 });
     buttons.push({ x: 0, y: 0, w: W, h: H, fn: () => { if (s.frozen || s.t > 0.4) nextClip(); } });
