@@ -95,12 +95,118 @@
     out.push(line);
     return out;
   }
+  // Soft contact shadow. While a piece is being baked its shadow is set aside, so it never gets an outline.
+  let baking = null;
   function shadow(c, x, y, rx, ry) {
-    oval(c, x, y, rx, ry, 'rgba(90,40,30,.2)');
+    if (baking) return void baking.push([x, y, rx, ry]);
+    c.save();
+    c.translate(x, y);
+    c.scale(1, ry / rx);
+    const g = c.createRadialGradient(0, 0, rx * 0.25, 0, 0, rx * 1.3);
+    g.addColorStop(0, 'rgba(58,20,60,.5)');
+    g.addColorStop(0.6, 'rgba(58,20,60,.26)');
+    g.addColorStop(1, 'rgba(58,20,60,0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, rx * 1.3, 0, 7);
+    c.fill();
+    c.restore();
   }
 
+  // ---- ink and light ----
+  // Paint a thing once, light it from the window side, ink its outline, and keep the picture.
+  function canvasOf(w, h) {
+    const k = document.createElement('canvas');
+    k.width = Math.ceil(w);
+    k.height = Math.ceil(h);
+    return k;
+  }
+  function finish(a, w, h, k, edges, shade, out = canvasOf(a.width, a.height), mask = canvasOf(a.width, a.height)) {
+    const ac = a.getContext('2d');
+    if (shade) {
+      ac.save();
+      ac.setTransform(1, 0, 0, 1, 0, 0);
+      ac.globalCompositeOperation = 'source-atop';
+      const g = ac.createLinearGradient(0, 0, w * k * 0.75, h * k);
+      g.addColorStop(0, 'rgba(255,240,190,.3)');
+      g.addColorStop(0.42, 'rgba(255,240,190,0)');
+      g.addColorStop(0.55, 'rgba(60,10,90,0)');
+      g.addColorStop(1, `rgba(60,10,90,${shade})`);
+      ac.fillStyle = g;
+      ac.fillRect(0, 0, a.width, a.height);
+      ac.restore();
+    }
+    const oc = out.getContext('2d'),
+      mc = mask.getContext('2d');
+    oc.clearRect(0, 0, out.width, out.height);
+    const far = edges.reduce((t, e) => t + e[0], 0);
+    let reach = far;
+    for (const [size, colour] of edges.slice().reverse()) {
+      mc.globalCompositeOperation = 'source-over';
+      mc.clearRect(0, 0, mask.width, mask.height);
+      mc.drawImage(a, 0, 0);
+      mc.globalCompositeOperation = 'source-in';
+      mc.fillStyle = colour;
+      mc.fillRect(0, 0, mask.width, mask.height);
+      for (let i = 0; i < 12; i++)
+        oc.drawImage(mask, Math.cos(i * 0.5236) * reach * k, Math.sin(i * 0.5236) * reach * k);
+      reach -= size;
+    }
+    oc.drawImage(a, 0, 0);
+    return out;
+  }
+  const baked = {};
+  function bake(key, x, y, w, h, paint, edges, shade, k = 2) {
+    if (baked[key]) return baked[key];
+    const pad = 6,
+      a = canvasOf((w + pad * 2) * k, (h + pad * 2) * k),
+      c = a.getContext('2d');
+    c.scale(k, k);
+    c.translate(pad - x, pad - y);
+    baking = [];
+    paint(c);
+    const shadows = baking;
+    baking = null;
+    return (baked[key] = {
+      pic: finish(a, w, h, k, edges, shade),
+      x: x - pad,
+      y: y - pad,
+      w: w + pad * 2,
+      h: h + pad * 2,
+      shadows,
+    });
+  }
+  function stamp(c, b) {
+    for (const q of b.shadows) shadow(c, ...q);
+    c.drawImage(b.pic, b.x, b.y, b.w, b.h);
+  }
+  const INK = [[2.6, '#2b1a3d']];
+
   // ---- items ----
+  // Items are stickers: a cream edge, then ink, so they stand out on anything.
   function item(c, kind, x, y, s = 1, rot = 0) {
+    const b = bake(
+      'item ' + kind,
+      -28,
+      -28,
+      56,
+      56,
+      (k) => rawItem(k, kind, 0, 0),
+      [
+        [2, '#fffaf0'],
+        [1.5, C.ink],
+      ],
+      0.18,
+      4,
+    );
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.scale(s, s);
+    c.drawImage(b.pic, b.x, b.y, b.w, b.h);
+    c.restore();
+  }
+  function rawItem(c, kind, x, y, s = 1, rot = 0) {
     c.save();
     c.translate(x, y);
     c.rotate(rot);
@@ -185,56 +291,127 @@
   // ---- the flat ----
   function backdrop(c) {
     const g = c.createLinearGradient(0, 0, 0, WALL);
-    g.addColorStop(0, '#2cc2b2');
-    g.addColorStop(1, C.wall);
+    g.addColorStop(0, '#118a86');
+    g.addColorStop(0.35, '#1fb0a5');
+    g.addColorStop(1, '#2cc0b0');
     c.fillStyle = g;
     c.fillRect(0, 0, W, WALL);
-    c.fillStyle = C.wallDark;
-    c.fillRect(0, 186, W, 50);
-    c.fillStyle = '#0f7568';
-    c.fillRect(0, 184, W, 4);
-    // floor
-    c.fillStyle = C.floorA;
-    c.fillRect(0, WALL, W, H - WALL);
-    c.fillStyle = C.floorB;
-    for (let r = 0; r < 9; r++) for (let q = 0; q < 22; q++) if ((r + q) % 2) c.fillRect(q * 60, WALL + r * 58, 60, 58);
-    c.fillStyle = 'rgba(150,70,40,.18)';
-    c.fillRect(0, WALL, W, 10);
-    // rugs
-    rr(c, 488, 440, 304, 166, 18, '#d92c5f');
-    rr(c, 500, 452, 280, 142, 12, '#f2557f');
-    rr(c, 516, 466, 248, 114, 8, '#d92c5f');
-    for (let i = 0; i < 9; i++) {
-      oval(c, 532 + i * 27, 588, 6, 4, C.marigold);
+    // block-print wallpaper
+    for (let q = 0; q < 34; q++)
+      for (let r = 0; r < 5; r++) {
+        const x = 14 + q * 39 + (r % 2) * 19,
+          y = 18 + r * 38;
+        for (let i = 0; i < 4; i++)
+          oval(c, x + Math.cos(i * 1.571) * 5, y + Math.sin(i * 1.571) * 5, 3.4, 3.4, 'rgba(255,240,190,.13)');
+        oval(c, x, y, 2, 2, 'rgba(255,200,80,.3)');
+      }
+    // panelling
+    c.fillStyle = '#0e6f68';
+    c.fillRect(0, 184, W, 52);
+    for (let q = 0; q < 23; q++) {
+      rr(c, 6 + q * 56, 194, 46, 32, 4, '#0b5d59');
+      rr(c, 8 + q * 56, 196, 44, 30, 4, '#138078');
     }
-    rr(c, 60, 252, 74, 28, 6, '#7b4bb3');
-    rr(c, 66, 257, 62, 18, 4, '#9a69d1');
+    c.fillStyle = '#ffcf5a';
+    c.fillRect(0, 181, W, 4);
+    c.fillStyle = C.ink;
+    c.fillRect(0, 185, W, 2);
+    // floor tiles running away from you
+    const depth = H - WALL,
+      rows = 9,
+      edge = (i) => WALL + depth * ((i / rows) ** 1.28 * 0.86 + (i / rows) * 0.14),
+      across = (i, y) => W / 2 + i * 66 * (0.8 + (0.36 * (y - WALL)) / depth);
+    c.fillStyle = '#efcf9f';
+    c.fillRect(0, WALL, W, depth);
+    for (let i = 0; i < rows; i++) {
+      const a = edge(i),
+        b = edge(i + 1);
+      for (let q = -13; q < 13; q++) {
+        const dark = (i + q) & 1,
+          tone = Math.abs(Math.sin(i * 12.9 + q * 78.2)) * 0.07;
+        poly(
+          c,
+          [
+            [across(q, a), a],
+            [across(q + 1, a), a],
+            [across(q + 1, b), b],
+            [across(q, b), b],
+          ],
+          dark ? '#dca873' : '#f3d9ae',
+        );
+        poly(
+          c,
+          [
+            [across(q, a), a],
+            [across(q + 1, a), a],
+            [across(q + 1, b), b],
+            [across(q, b), b],
+          ],
+          `rgba(120,50,30,${tone})`,
+        );
+        if (dark) {
+          const y = (a + b) / 2,
+            x = across(q + 0.5, y),
+            u = (b - a) * 0.26;
+          poly(
+            c,
+            [
+              [x, y - u],
+              [x + u * 1.3, y],
+              [x, y + u],
+              [x - u * 1.3, y],
+            ],
+            '#c98a55',
+          );
+          oval(c, x, y, u * 0.34, u * 0.26, '#f3d9ae');
+        }
+      }
+    }
+    c.strokeStyle = 'rgba(110,50,30,.2)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    for (let i = 1; i < rows; i++) {
+      c.moveTo(0, edge(i));
+      c.lineTo(W, edge(i));
+    }
+    for (let q = -13; q <= 13; q++) {
+      c.moveTo(across(q, WALL), WALL);
+      c.lineTo(across(q, H), H);
+    }
+    c.stroke();
+    const f = c.createLinearGradient(0, WALL, 0, WALL + 90);
+    f.addColorStop(0, 'rgba(70,20,60,.5)');
+    f.addColorStop(0.35, 'rgba(70,20,60,.16)');
+    f.addColorStop(1, 'rgba(70,20,60,0)');
+    c.fillStyle = f;
+    c.fillRect(0, WALL, W, 90);
     // washroom corner
     rr(c, 20, 552, 214, 150, 6, '#8ed8e8');
     c.fillStyle = '#b9ecf5';
     for (let r = 0; r < 5; r++)
       for (let q = 0; q < 7; q++) if ((r + q) % 2) c.fillRect(24 + q * 30, 556 + r * 29, 28, 27);
-    // sunlight from the windows
-    poly(
-      c,
-      [
-        [740, WALL],
-        [900, WALL],
-        [800, 420],
-        [620, 420],
-      ],
-      'rgba(255,246,196,.42)',
-    );
-    poly(
-      c,
-      [
-        [1150, WALL],
-        [1262, WALL],
-        [1200, 400],
-        [1060, 400],
-      ],
-      'rgba(255,246,196,.42)',
-    );
+    const flat = (key, x, y, w, h, paint) => stamp(c, bake(key, x, y, w, h, paint, INK, 0.2));
+    flat('rug', 480, 432, 320, 180, (c) => {
+      rr(c, 488, 440, 304, 166, 18, '#a81745');
+      rr(c, 497, 449, 286, 148, 12, '#ffb81c');
+      rr(c, 502, 454, 276, 138, 10, '#d92c5f');
+      rr(c, 524, 474, 232, 98, 8, '#f2557f');
+      for (let i = 0; i < 11; i++) {
+        oval(c, 517 + i * 24.6, 583, 5, 5, C.marigold);
+        oval(c, 517 + i * 24.6, 583, 2, 2, '#fff');
+      }
+      for (let i = 0; i < 12; i++) rr(c, 494 + i * 26, 600, 4, 10, 2, '#ffcf5a');
+    });
+    flat('mat', 56, 248, 82, 36, (c) => {
+      rr(c, 60, 252, 74, 28, 6, '#7b4bb3');
+      rr(c, 66, 257, 62, 18, 4, '#9a69d1');
+      text(c, 'namaste', 97, 266, 12, '#ffe27a');
+    });
+    flat('fittings', 20, 14, 1250, 228, fittings);
+  }
+
+  // Doors, windows and frames: painted together, inked together.
+  function fittings(c) {
     // front door
     rr(c, 34, 46, 130, 192, 6, '#7c3d20');
     rr(c, 44, 56, 110, 182, 4, '#d2452f');
@@ -317,28 +494,6 @@
     c.restore();
     c.fillStyle = '#fff';
     c.fillRect(811, 33, 5, 114);
-    poly(
-      c,
-      [
-        [716, 20],
-        [752, 20],
-        [736, 92],
-        [722, 150],
-        [712, 150],
-      ],
-      '#ff8f3f',
-    );
-    poly(
-      c,
-      [
-        [910, 20],
-        [874, 20],
-        [890, 92],
-        [904, 150],
-        [914, 150],
-      ],
-      '#ff8f3f',
-    );
     rr(c, 706, 16, 214, 8, 4, C.woodDark);
     // calendar and clock
     rr(c, 628, 52, 58, 72, 3, '#fff');
@@ -397,9 +552,6 @@
       d(c, st) {
         // key bowl
         const on = st.bowlOn;
-        if (on) {
-          oval(c, 222, 158, 46, 24, 'rgba(255,240,150,.55)');
-        }
         c.fillStyle = on ? '#1f5fd0' : '#7f93b8';
         c.beginPath();
         c.moveTo(192, 156);
@@ -840,7 +992,7 @@
     };
     const things = () =>
       p.carry.forEach((k, i) =>
-        item(c, k, (i - (hold - 1) / 2) * 25 + side * 8, -40 - (i % 2) * 5, 1.12, (i - 1) * 0.12),
+        item(c, k, (i - (hold - 1) / 2) * 24 + side * 8, -40 - (i % 2) * 5, 0.9, (i - 1) * 0.12),
       );
     if (back) {
       things();
@@ -897,17 +1049,307 @@
     c.restore();
   }
 
+  // The box each piece of furniture is painted in, in the same order as FURNITURE.
+  const FRAMES = [
+    [168, 165, 112, 80],
+    [165, 130, 114, 60],
+    [270, 44, 124, 204],
+    [388, 108, 226, 136],
+    [606, 144, 102, 100],
+    [722, 122, 182, 122],
+    [906, 50, 112, 194],
+    [1016, 18, 126, 226],
+    [1156, 126, 94, 130],
+    [164, 370, 214, 142],
+    [510, 392, 262, 118],
+    [792, 510, 176, 128],
+    [990, 366, 248, 212],
+    [42, 490, 130, 170],
+  ];
+  function furniture(c, i, st) {
+    const has = (spot) => (st.alerts || []).filter((a) => a.spot === spot),
+      open = i === 2 && (st.placed.some((p) => p.spot === 'fridge') || has('fridge').length > 0),
+      dark = i === 6 && has('pooja').length > 0,
+      on = i === 1 && !!st.bowlOn;
+    if (on) {
+      c.save();
+      c.globalAlpha = 0.55 + Math.sin(st.t * 3) * 0.2;
+      glow(c, 222, 156, 64, 'rgba(255,240,140,.9)');
+      c.restore();
+    }
+    stamp(
+      c,
+      bake(
+        `piece ${i}${open}${dark}${on}`,
+        ...FRAMES[i],
+        (k) =>
+          FURNITURE[i].d(k, {
+            t: 0.4,
+            bowlOn: on,
+            placed: open ? [{ spot: 'fridge' }] : [],
+            alerts: dark ? [{ spot: 'pooja' }] : [],
+          }),
+        INK,
+        0.3,
+      ),
+    );
+  }
+  function glow(c, x, y, size, colour) {
+    const g = c.createRadialGradient(x, y, 0, x, y, size);
+    g.addColorStop(0, colour);
+    g.addColorStop(1, 'rgba(255,220,120,0)');
+    c.fillStyle = g;
+    c.fillRect(x - size, y - size, size * 2, size * 2);
+  }
+  // The parts that move: drum, flame, steam, running tap.
+  function moving(c, st) {
+    const has = (spot) => (st.alerts || []).some((a) => a.spot === spot);
+    c.save();
+    c.beginPath();
+    c.arc(654, 202, 22, 0, 7);
+    c.clip();
+    oval(c, 654, 202, 22, 22, '#4db7e8');
+    const a = st.t * 2;
+    oval(c, 654 + Math.cos(a) * 9, 206 + Math.sin(a) * 9, 11, 7, C.pink, a);
+    oval(c, 654 - Math.cos(a) * 9, 206 - Math.sin(a) * 9, 10, 6, C.marigold, a);
+    oval(c, 646, 192, 7, 4, 'rgba(255,255,255,.5)', -0.6);
+    c.restore();
+    if (!has('pooja')) {
+      const f = Math.sin(st.t * 9) * 1.5 + Math.sin(st.t * 23);
+      glow(c, 962, 132, 62 + f * 3, 'rgba(255,200,80,.6)');
+      oval(c, 962, 133 - f * 0.3, 5, 10 + f, '#ffd84a');
+      oval(c, 962, 137, 2.6, 5, '#ff7a1a');
+    }
+    const boil = has('stove');
+    for (let i = 0; i < (boil ? 9 : 4); i++) {
+      const q = (st.t * (boil ? 0.9 : 0.4) + i * 0.27) % 1;
+      oval(
+        c,
+        434 + Math.sin(q * 7 + i * 2) * (5 + q * 8),
+        108 - q * (boil ? 62 : 44),
+        5 + q * 11,
+        4 + q * 9,
+        `rgba(255,255,255,${(boil ? 0.8 : 0.34) * (1 - q)})`,
+      );
+    }
+    if (boil)
+      for (let i = 0; i < 6; i++) oval(c, 420 + i * 6.5, 113 + Math.sin(st.t * 14 + i * 2) * 2.5, 6, 6, '#fffdf5');
+    if (has('washroom')) {
+      rr(c, 98, 588, 6, 8, 2, '#4db7e8');
+      for (let i = 0; i < 7; i++) {
+        const p = (st.t * 1.8 + i / 7) % 1;
+        oval(c, 101 + (i - 3) * 13 * p, 590 - Math.sin(p * 3.1) * 20, 3, 4, '#4db7e8');
+      }
+    }
+  }
+  function curtains(c, t) {
+    const sway = Math.sin(t * 1.1) * 7,
+      cloth = (x, dir) => {
+        c.beginPath();
+        c.moveTo(x, 22);
+        c.lineTo(x + 40 * dir, 22);
+        c.bezierCurveTo(x + 36 * dir, 70, x + (18 * dir + sway * 0.5), 100, x + 14 * dir + sway, 156);
+        c.lineTo(x - 7 * dir + sway * 0.6, 156);
+        c.bezierCurveTo(x - 5 * dir, 110, x, 70, x, 22);
+        const g = c.createLinearGradient(x, 0, x + 40 * dir, 0);
+        g.addColorStop(0, '#e8641c');
+        g.addColorStop(0.5, '#ffa84f');
+        g.addColorStop(1, '#f07a2a');
+        c.fillStyle = g;
+        c.strokeStyle = C.ink;
+        c.lineWidth = 3;
+        c.lineJoin = 'round';
+        c.fill();
+        c.stroke();
+        c.fillStyle = C.marigold;
+        for (let i = 0; i < 4; i++) oval(c, x + 6 * dir + sway * (0.25 + i * 0.2), 50 + i * 27, 3, 3, '#ffe27a');
+      };
+    cloth(714, 1);
+    cloth(912, -1);
+    rr(c, 700, 13, 226, 11, 5, C.ink);
+    rr(c, 703, 15, 220, 6, 3, '#d98a55');
+  }
+
+  // A flat that gets messier as the morning goes on. st.mess counts finished chores.
+  const MESS = [
+    [430, 345, 'shirt', C.pink],
+    [905, 470, 'paper'],
+    [420, 610, 'slipper', '#2768d8'],
+    [690, 340, 'sock', C.marigold],
+    [950, 335, 'shirt', '#7b4bb3'],
+    [330, 655, 'paper'],
+    [700, 665, 'slipper', C.pink],
+    [1180, 330, 'sock', C.coral],
+  ];
+  function clutter(c, n) {
+    MESS.slice(0, n).forEach(([x, y, kind, col], i) => {
+      const b = bake(
+        'mess ' + i,
+        -34,
+        -24,
+        68,
+        48,
+        (k) => {
+          shadow(k, 0, 8, 26, 8);
+          k.rotate((i % 3) * 0.3 - 0.3);
+          if (kind === 'shirt') {
+            poly(
+              k,
+              [
+                [-14, -14],
+                [-28, -4],
+                [-22, 6],
+                [-14, 1],
+                [-16, 16],
+                [15, 15],
+                [13, 0],
+                [23, 5],
+                [28, -6],
+                [13, -14],
+                [5, -9],
+                [-6, -9],
+              ],
+              col,
+            );
+            rr(k, -9, 4, 18, 4, 2, 'rgba(255,255,255,.55)');
+          } else if (kind === 'paper') {
+            rr(k, -18, -12, 32, 24, 2, '#fff');
+            k.fillStyle = '#b5aebd';
+            for (let q = 0; q < 4; q++) k.fillRect(-13, -7 + q * 5, 22 - (q % 2) * 7, 2);
+          } else if (kind === 'slipper') {
+            for (const d of [-9, 10]) {
+              oval(k, d, d * 0.3, 7, 15, col, 0.2);
+              rr(k, d - 7, d * 0.3 - 7, 14, 6, 3, '#fff');
+            }
+          } else {
+            rr(k, -16, -6, 24, 11, 5, col);
+            rr(k, 2, -6, 11, 19, 5, col);
+            rr(k, -16, -6, 6, 11, 3, '#fff');
+          }
+        },
+        INK,
+        0.25,
+      );
+      c.save();
+      c.translate(x, y);
+      stamp(c, b);
+      c.restore();
+    });
+  }
+
+  // Morning sun through both windows, dust in the beam, and a darker edge to the room.
+  let sun, edgeDark;
+  function light(c, st) {
+    if (!sun) {
+      sun = canvasOf(W / 2, H / 2);
+      let k = sun.getContext('2d');
+      k.scale(0.5, 0.5);
+      const beam = (pts, x0, y0, x1, y1, a) => {
+        const g = k.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, `rgba(255,214,120,${a})`);
+        g.addColorStop(1, 'rgba(255,190,90,0)');
+        poly(k, pts, g);
+      };
+      k.filter = 'blur(5px)';
+      beam(
+        [
+          [735, 60],
+          [808, 60],
+          [560, 640],
+          [360, 640],
+        ],
+        780,
+        60,
+        480,
+        620,
+        0.5,
+      );
+      beam(
+        [
+          [818, 60],
+          [892, 60],
+          [770, 640],
+          [585, 640],
+        ],
+        860,
+        60,
+        680,
+        620,
+        0.5,
+      );
+      beam(
+        [
+          [1156, 50],
+          [1252, 50],
+          [1130, 690],
+          [880, 690],
+        ],
+        1200,
+        50,
+        1010,
+        690,
+        0.42,
+      );
+      k.filter = 'none';
+      edgeDark = canvasOf(W / 2, H / 2);
+      k = edgeDark.getContext('2d');
+      const g = k.createRadialGradient(320, 176, 130, 320, 190, 400);
+      g.addColorStop(0, 'rgba(50,14,80,0)');
+      g.addColorStop(0.6, 'rgba(50,14,80,.12)');
+      g.addColorStop(1, 'rgba(40,8,70,.58)');
+      k.fillStyle = g;
+      k.fillRect(0, 0, W / 2, H / 2);
+    }
+    c.drawImage(edgeDark, 0, 0, W, H);
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    c.globalAlpha = 0.82 + Math.sin(st.t * 0.7) * 0.1;
+    c.drawImage(sun, 0, 0, W, H);
+    c.restore();
+    for (let i = 0; i < 26; i++) {
+      const q = (st.t * (0.018 + (i % 5) * 0.004) + i * 0.137) % 1,
+        x = 840 - q * 330 + Math.sin(st.t * 0.6 + i * 2.1) * 30 + (i % 4) * 26,
+        y = 100 + q * 500 + Math.cos(st.t * 0.4 + i) * 18;
+      oval(c, x, y, 1.3 + (i % 3) * 0.7, 1.3 + (i % 3) * 0.7, `rgba(255,248,210,${Math.sin(q * 3.14) * 0.75})`);
+    }
+    if (st.tense) {
+      const g = c.createRadialGradient(640, 360, 380, 640, 360, 780);
+      g.addColorStop(0, 'rgba(255,40,40,0)');
+      g.addColorStop(1, `rgba(240,30,50,${st.tense * (0.42 + Math.sin(st.t * 9) * 0.16)})`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+
+  // The character is repainted every frame, then inked the same way as the room.
+  let work;
+  function you(c, p, st) {
+    const k = 2,
+      w = 200,
+      h = 250;
+    if (!work) work = [0, 1, 2].map(() => canvasOf(w * k, h * k));
+    shadow(c, p.x, p.y + 2, 34, 11);
+    const a = work[0].getContext('2d');
+    a.setTransform(1, 0, 0, 1, 0, 0);
+    a.clearRect(0, 0, w * k, h * k);
+    a.scale(k, k);
+    baking = [];
+    person(a, { ...p, x: 100, y: 222 }, st);
+    baking = null;
+    finish(work[0], w, h, k, INK, 0.22, work[1], work[2]);
+    c.drawImage(work[1], p.x - 100, p.y - 222, w, h);
+  }
+
   let cached;
   function scene(c, st) {
     if (!cached) {
-      cached = document.createElement('canvas');
-      cached.width = W * 2;
-      cached.height = H * 2;
+      cached = canvasOf(W * 2, H * 2);
       const k = cached.getContext('2d');
       k.scale(2, 2);
       backdrop(k);
     }
     c.drawImage(cached, 0, 0, W, H);
+    curtains(c, st.t);
     // wall clock runs with the morning
     const h = st.clock || 480;
     oval(c, 657, 26, 21, 21, C.ink);
@@ -935,7 +1377,9 @@
     }
     c.restore();
     oval(c, 860, 380, 20, 9, 'rgba(110,50,30,.1)');
-    const list = FURNITURE.map((f) => ({ y: f.y, d: () => f.d(c, st) }));
+    clutter(c, st.mess || 0);
+    const list = FURNITURE.map((f, i) => ({ y: f.y, d: () => furniture(c, i, st) }));
+    list.push({ y: 238.2, d: () => moving(c, st) });
     for (const it of st.placed) {
       if (it.spot === 'head') continue;
       const s = SPOTS[it.spot],
@@ -982,19 +1426,20 @@
           }
         },
       });
-    if (st.player) list.push({ y: st.player.y, d: () => person(c, st.player, st) });
+    if (st.player) list.push({ y: st.player.y, d: () => you(c, st.player, st) });
     if (st.ghost)
       list.push({
         y: st.ghost.y,
         d: () => {
           c.save();
           c.globalAlpha = 0.5;
-          person(c, st.ghost, st);
+          you(c, st.ghost, st);
           c.restore();
         },
       });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.d());
+    if (!st.flat) light(c, st);
   }
 
-  root.Art = { W, H, WALL, C, FONT, SPOTS, SOLID, rr, oval, poly, text, wrap, item, scene, person };
+  root.Art = { W, H, WALL, C, FONT, SPOTS, SOLID, rr, oval, poly, text, wrap, item, scene, person: you, shadow, glow };
 })(this);
