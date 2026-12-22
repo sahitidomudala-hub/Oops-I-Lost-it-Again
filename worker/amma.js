@@ -68,8 +68,8 @@ export function ammaPrompt(question, missing, habits) {
   const facts = missing.map((m) => {
     const said = guess.length
       ? guess.includes(m.spot)
-        ? ' Their guess is RIGHT for this one.'
-        : ' Their guess is WRONG for this one.'
+        ? ' They guessed the right place for this one. Say YES and send them there.'
+        : ' They guessed the wrong place for this one. Say no and hint again.'
       : '';
     return `- ${ITEMS[m.item].name} (id "${m.item}"): put down while they were ${m.doing || 'half asleep'}. In plain sight for ${m.sight} seconds. Walked past it ${m.passed} times.${said}`;
   });
@@ -82,7 +82,7 @@ Rules:
 - One or two short sentences, under 22 words in total. Simple English, a light "kanna" or "aiyo" at most.
 - Never name a room, a piece of furniture, an appliance or a hiding place, even if they beg.
 - Use only the facts below. Never make up an event.
-- If their guess is RIGHT, tell them to go and look. If it is WRONG, say so and hint again.
+- If they guessed a place, the facts tell you if it is right. Answer that first: yes or no.
 - Pick the one missing thing they asked about. If they didn't say, pick any.
 - If they talk about something else, answer in a few words like a mother would, then get back to the search.
 Reply with JSON only: {"item": "<id of the missing thing>", "say": "<what you say>"}`,
@@ -104,6 +104,8 @@ export function checkAmma(raw, missing, question) {
   const leaked = placesIn(say).filter((p) => !right.includes(p));
   if (leaked.length)
     return { problem: `You named a place (${leaked.join(', ')}). Hint at what they were doing, with no places.` };
+  if (right.length && /\b(no|not|nope|wrong)\b/i.test(say))
+    return { problem: 'Their guess was right. Say yes and tell them to go and look.' };
   const known = missing.some((m) => m.item === out.item);
   return { say, item: known ? out.item : missing[0].item };
 }
@@ -147,7 +149,7 @@ Reply with JSON only:
  "say": "<you telling them what you noticed and what you planned, under 24 words, funny, true to the log>",
  "order": [<all 8 chore ids, the ones that should catch them out first>],
  "call": {"question": "<a short question you'll phone them with, under 7 words>", "right": "<sensible answer, 1 to 3 words>", "wrong": ["<absurd answer, 1 to 3 words>", "<another absurd answer>"]}}
-Use only what is in the log. Never make up an event or a number.`,
+Use only what is in the log. Never make up an event or a number. Don't say "always" about something that happened once.`,
     },
     { role: 'user', content: `The log:\n${log.join('\n')}\n\nPlan ${next}.` },
   ];
