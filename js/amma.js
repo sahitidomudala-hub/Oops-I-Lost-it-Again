@@ -163,6 +163,8 @@
     if (e.key === 'Escape') close();
   });
   check();
+  // One dropped call shouldn't lose her for the rest of the week.
+  setInterval(() => online || check(), 15000);
 
   root.Amma = {
     open,

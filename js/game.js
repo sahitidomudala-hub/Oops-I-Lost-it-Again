@@ -679,7 +679,7 @@
     if (after.length === 1) return `Clue: your ${thing} must be in the ${names(after)[0]}!`;
     return `Clue: your ${thing} ${MANY.includes(p.item) ? 'are' : 'is'} not in the ${out.join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
-  const MANY = ['keys', 'buds', 'specs'];
+  const MANY = ['keys', 'buds', 'specs', 'biscuits'];
   function callAmma() {
     if (mode !== 'search' || day.looking || !remaining().length || Amma.onCall) return;
     if (!Amma.online) return retrace();
@@ -1255,7 +1255,7 @@
       specs: true,
     };
     camTo({ x: x + (out ? 90 : -90), y: 560 }, 1.26, false, 1 / 60);
-    const things = { keys: 'fridge', wallet: 'plant', gift: 'washroom', buds: 'sofa', ticket: 'iron' };
+    const things = { keys: 'fridge', wallet: 'plant', biscuits: 'washroom', buds: 'sofa', ticket: 'iron' };
     world({
       placed: Object.entries(things).map(([k, spot]) => ({ item: k, spot, slot: 0, pop: 9 })),
       clock: 509,
@@ -1275,7 +1275,7 @@
     words.forEach(([w, x, y, size, col, tilt], i) =>
       sign(w, x, y + Math.sin(T * 2.2 + i) * 4, size, col, { tilt: tilt + Math.sin(T * 1.6 + i * 2) * 0.012 }),
     );
-    sign('Get home for Amma’s birthday. Without losing your gift, your ticket or your mind.', 640, 182, 29, '#fff');
+    sign(Logic.TALE.title, 640, 182, 29, '#fff');
     button(
       958,
       586,
@@ -1316,7 +1316,7 @@
     });
     text(ctx, 'I never notice putting them down.', 436, 180, 23, '#54446a', { align: 'left', w: 600, max: 700 });
     const steps = [
-      ['1. Grab', 'Pick up what you need to get home for Amma’s birthday.', '#ffe27a'],
+      ['1. Grab', Logic.TALE.grab, '#ffe27a'],
       ['2. Oops', 'Something rings. You put things down to deal with it.', '#ffd2cc'],
       ['3. Find', 'Can’t find it? Call Amma. Her clues rule out rooms.', '#bdf0cb'],
     ];
@@ -1325,7 +1325,7 @@
         cx = x + 158;
       rr(ctx, x, 222, 316, 336, 22, fill);
       if (i === 0)
-        ['keys', 'gift', 'ticket'].forEach((it, j) =>
+        ['keys', 'biscuits', 'ticket'].forEach((it, j) =>
           item(ctx, it, cx + (j - 1) * 86, 312 + Math.sin(T * 3 + j) * 6, 2, (j - 1) * 0.16),
         );
       else if (i === 1) {
@@ -1917,9 +1917,7 @@
           'keys',
           v,
           'You put your keys in the fridge.',
-          u < 4.2
-            ? 'You didn’t forget. You never noticed.'
-            : 'Amma’s birthday is on Wednesday. Try not to lose her gift.',
+          u < 4.2 ? 'You didn’t forget. You never noticed.' : Logic.TALE.intro,
         );
       ctx.restore();
       monitor();
@@ -2004,20 +2002,12 @@
   }
   // ---------- the end of the story ----------
   // Amma has lost her glasses, and you get to ask the questions she asked you.
-  const HOME_ASKS = [
-    ['What were you doing, Amma?', 'Lighting the candles. Then you rang the bell!'],
-    ['Did you check the fridge?', 'Why would I... yes. I checked. Only cake.'],
-    ['Where did you last see them?', 'If I could see, would I be asking you?'],
-  ];
+  const HOME_ASKS = Logic.TALE.asks;
   let home = null;
   function goHome() {
     const last = history[history.length - 1],
-      gift = last.got.gift && last.caught,
-      open = !last.caught
-        ? 'You came by bus? Come, come. I saved you cake.'
-        : gift
-          ? 'You came! And you remembered the gift!'
-          : 'You came! Gift? You are the gift.';
+      tale = Logic.TALE.home,
+      open = !last.caught ? tale.bus : last.got.biscuits ? tale.withBiscuits : tale.without;
     home = { t: 0, asked: 0, found: 0, line: open, said: '' };
     Sound.play('win');
     setMode('home');
@@ -2049,7 +2039,12 @@
     Art.ammaHouse(ctx, {
       t: T,
       people: [
-        { ...newPlayer(450, 540), dir: 'right', mood: 'happy', carry: last.got.gift && last.caught ? ['gift'] : [] },
+        {
+          ...newPlayer(450, 540),
+          dir: 'right',
+          mood: 'happy',
+          carry: last.got.biscuits && last.caught ? ['biscuits'] : [],
+        },
         {
           ...newPlayer(820, 540),
           dir: home.found ? 'left' : Math.floor(T) % 3 ? 'left' : 'right',
@@ -2141,7 +2136,7 @@
     [
       ['keys', 92, 150],
       ['wallet', 448, 142],
-      ['gift', 100, 318],
+      ['ticket', 100, 318],
       ['buds', 440, 316],
     ].forEach(([k, a, b], i) => item(c, k, a, b, 2, (i % 2 ? 1 : -1) * 0.25));
     c.fillStyle = C.paper;

@@ -3,9 +3,9 @@
   const ITEMS = {
     keys: { name: 'keys', from: 'door', ask: 'Keys are in the lock' },
     wallet: { name: 'wallet', from: 'wardrobe', ask: "Wallet, yesterday's jeans" },
-    gift: { name: 'gift', from: 'shelf', ask: 'Amma’s gift, on the shelf' },
+    biscuits: { name: 'biscuits', from: 'shelf', ask: 'Biscuits for Amma!' },
     ticket: { name: 'ticket', from: 'washer', ask: 'Ticket is in the wash!' },
-    id: { name: 'ID card', from: 'washer', ask: 'ID card is in the wash!' },
+    id: { name: 'ID card', from: 'shelf', ask: 'ID card is on the shelf' },
     buds: { name: 'earphones', from: 'desk', ask: 'Earphones are charged' },
     specs: { name: 'glasses', from: 'bed', ask: 'Glasses are on the bed' },
   };
@@ -94,32 +94,29 @@
     return a;
   }
 
-  // Three mornings, one story: get home for Amma's birthday. After that, ordinary work days.
+  // Three mornings, one story: get home to Amma for Sankranti. After that, ordinary work days.
   const STORY = [
     {
-      items: ['keys', 'wallet', 'gift'],
-      key: 'gift',
-      goal: 'Get Amma’s gift wrapped',
-      why: 'Her birthday is on Wednesday.',
-      cab: 'to the gift shop',
-      done: 'The gift is wrapped.',
-      lost: 'The gift shop has to wait.',
+      items: ['keys', 'wallet', 'buds'],
+      key: 'wallet',
+      goal: 'Buy the biscuits Amma asked for',
+      why: 'You go home for Sankranti on Wednesday.',
+      done: 'Karachi biscuits, bought.',
+      lost: 'The biscuits have to wait.',
     },
     {
-      items: ['keys', 'ticket', 'buds'],
+      items: ['keys', 'ticket', 'id'],
       key: 'ticket',
       goal: 'Get your train ticket checked',
       why: 'The train home leaves tomorrow.',
-      cab: 'to the station counter',
       done: 'Your seat is confirmed.',
       lost: 'No seat number yet.',
     },
     {
-      items: ['keys', 'ticket', 'gift', 'specs'],
-      key: 'gift',
+      items: ['keys', 'ticket', 'biscuits', 'specs'],
+      key: 'biscuits',
       goal: 'Catch the train home',
-      why: 'Amma is waiting with cake.',
-      cab: 'to the railway station',
+      why: 'Amma is waiting. So is the food.',
       done: 'You are on the train!',
       lost: 'You will have to take the slow bus.',
     },
@@ -128,10 +125,25 @@
     items: ['keys', 'wallet', 'id', 'buds', 'specs'],
     key: 'id',
     goal: 'Get to work with everything',
-    why: 'Birthday over. Mornings are not.',
-    cab: 'to the office',
+    why: 'The festival is over. Mornings are not.',
     done: 'You made it to work.',
     lost: 'You are working from home, then.',
+  };
+  // What the title, the how-to card and the ending say about it.
+  const TALE = {
+    title: 'Get home for Sankranti. Without losing your ticket, your keys or your mind.',
+    grab: 'Pick up what you need to get home for Sankranti.',
+    intro: 'Your train home is on Wednesday. Try not to lose everything.',
+    home: {
+      withBiscuits: 'You came! And you brought my biscuits!',
+      without: 'You came! No biscuits? Come, eat first.',
+      bus: 'You came by bus? Come, come. Eat first.',
+    },
+    asks: [
+      ['What were you doing, Amma?', 'Stirring the pongal. Then you rang the bell!'],
+      ['Did you check the fridge?', 'Why would I... yes. I checked. Only curd.'],
+      ['Where did you last see them?', 'If I could see, would I be asking you?'],
+    ],
   };
 
   // Day settings. n starts at 1.
@@ -333,6 +345,7 @@
     applyPlan,
     narrow,
     STORY,
+    TALE,
     habit,
   };
   if (typeof module !== 'undefined') module.exports = api;

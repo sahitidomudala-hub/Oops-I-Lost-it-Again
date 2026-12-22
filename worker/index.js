@@ -46,7 +46,7 @@ async function hear(env, audio) {
   const r = await env.AI.run(LISTENER, {
     audio,
     language: 'en',
-    initial_prompt: 'Amma, where are my keys, wallet, gift, ticket, earphones, glasses?',
+    initial_prompt: 'Amma, where are my keys, wallet, ticket, biscuits, ID card, earphones, glasses?',
   });
   return clean(r && r.text, 160);
 }

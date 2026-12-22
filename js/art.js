@@ -266,13 +266,17 @@
       oval(c, 0, 1, 5, 5, '#c98255');
       rr(c, -7, 6, 14, 5, 3, '#c98255');
       rr(c, -8, 13, 16, 2.5, 1, '#aab');
-    } else if (kind === 'gift') {
-      rr(c, -16, -7, 32, 25, 3, C.pink);
-      rr(c, -19, -12, 38, 10, 3, '#ff6f9f');
-      rr(c, -4, -12, 8, 30, 1, '#ffcf3d');
-      oval(c, -7, -16, 8, 5, '#ffcf3d', 0.4);
-      oval(c, 7, -16, 8, 5, '#ffcf3d', -0.4);
-      oval(c, 0, -13, 4, 4, '#ff9d2e');
+    } else if (kind === 'biscuits') {
+      // a box of Karachi biscuits
+      rr(c, -21, -11, 42, 28, 3, '#c21f3a');
+      rr(c, -21, -16, 42, 9, 3, '#e8455a');
+      rr(c, -16, -3, 32, 16, 2, '#fff3dc');
+      for (const x of [-9, 0, 9]) {
+        rr(c, x - 4, 1, 8, 8, 2, '#e0a050');
+        oval(c, x - 1, 4, 1.4, 1.4, '#ef2d6d');
+        oval(c, x + 2, 6, 1.2, 1.2, '#22915a');
+      }
+      rr(c, -15, -13, 30, 3, 1, '#ffcf3d');
     } else if (kind === 'ticket') {
       c.rotate(-0.14);
       rr(c, -21, -12, 42, 25, 3, '#fff');
@@ -1896,7 +1900,7 @@
     if (!st.flat) light(c, st);
   }
 
-  // Amma's house, for the end of the story. st.cake lights the candles.
+  // Amma's house at Sankranti, for the end of the story.
   let nest;
   function ammaHouse(c, st) {
     const q = { id: 'amma', x: 0, w: W };
@@ -1951,59 +1955,104 @@
         oval(c, 640, 540, 246, 80, '#ffb81c');
         oval(c, 640, 540, 232, 73, '#d92c5f');
         oval(c, 640, 540, 150, 44, '#f2557f');
+        for (let i = 0; i < 24; i++)
+          oval(
+            c,
+            640 + Math.cos(i * 0.2618) * 192,
+            540 + Math.sin(i * 0.2618) * 58,
+            9,
+            5,
+            i % 2 ? '#fff' : '#ffe27a',
+            0,
+          );
       });
     }
     c.drawImage(nest, 0, 0, W, H);
-    // birthday flags
+    // kites on a string
     c.strokeStyle = C.ink;
     c.lineWidth = 3;
     c.beginPath();
-    c.moveTo(0, 16);
-    c.quadraticCurveTo(640, 74, W, 16);
+    c.moveTo(0, 14);
+    c.quadraticCurveTo(640, 72, W, 14);
     c.stroke();
-    for (let i = 0; i < 22; i++) {
-      const u = (i + 0.5) / 22,
+    for (let i = 0; i < 13; i++) {
+      const u = (i + 0.5) / 13,
         x = u * W,
-        y = 16 + 116 * u * (1 - u),
-        sway = Math.sin(st.t * 2 + i) * 3;
+        y = 14 + 116 * u * (1 - u),
+        big = i % 2 ? 24 : 32,
+        col = [C.pink, C.marigold, '#2768d8', '#fff', '#ff7a1a'][i % 5];
+      c.save();
+      c.translate(x, y);
+      c.rotate(Math.sin(st.t * 1.8 + i) * 0.13);
       c.lineJoin = 'round';
       poly(
         c,
         [
-          [x - 19, y],
-          [x + 19, y],
-          [x + sway, y + 36],
+          [0, 0],
+          [big, big],
+          [0, big * 2.2],
+          [-big, big],
         ],
-        [C.pink, C.marigold, '#2fb0a5', '#fff'][i % 4],
+        col,
       );
       c.stroke();
+      poly(
+        c,
+        [
+          [0, 3],
+          [0, big * 2],
+          [-big + 5, big],
+        ],
+        'rgba(255,255,255,.3)',
+      );
+      poly(
+        c,
+        [
+          [0, big * 2.2],
+          [9, big * 2.2 + 14],
+          [-9, big * 2.2 + 14],
+        ],
+        C.coral,
+      );
+      c.restore();
     }
+    // the pongal pot, boiling over for luck
     stamp(
       c,
       bake(
-        'cake',
-        540,
-        420,
-        200,
-        130,
+        'pongal',
+        520,
+        400,
+        240,
+        160,
         (c) => {
           shadow(c, 640, 540, 100, 12);
           for (const x of [566, 700]) rr(c, x, 498, 14, 44, 3, C.woodDark);
           rr(c, 546, 482, 188, 22, 9, '#e09a63');
-          oval(c, 640, 482, 56, 9, '#fff');
-          rr(c, 598, 446, 84, 36, 6, '#fff3dc');
-          rr(c, 598, 440, 84, 16, 7, C.pink);
-          for (let i = 0; i < 5; i++) oval(c, 606 + i * 17, 457, 8, 7, C.pink);
-          for (let i = 0; i < 3; i++) rr(c, 616 + i * 21, 424, 6, 18, 2, '#4b8cf5');
+          oval(c, 640, 452, 46, 34, '#c8602f');
+          oval(c, 640, 444, 44, 26, '#e07a42');
+          rr(c, 606, 414, 68, 12, 6, '#a5481f');
+          for (let i = 0; i < 7; i++) oval(c, 608 + i * 11, 452, 4, 4, i % 2 ? '#fff' : C.marigold);
+          for (let i = 0; i < 5; i++) oval(c, 614 + i * 13, 413, 10, 7, '#fffdf0');
+          oval(c, 570, 478, 22, 6, '#fff');
+          for (const x of [560, 572, 582]) oval(c, x, 472, 9, 6, '#d98a3a');
+          oval(c, 706, 478, 20, 6, '#3fae52');
+          oval(c, 706, 472, 10, 6, '#ffcf3d');
         },
         INK,
         0.25,
       ),
     );
-    for (let i = 0; i < 3; i++) {
-      const f = Math.sin(st.t * 11 + i * 2);
-      glow(c, 619 + i * 21, 418, 30, 'rgba(255,220,120,.7)');
-      oval(c, 619 + i * 21, 416 - f * 0.4, 4, 8 + f, '#ffb01f');
+    for (let i = 0; i < 6; i++) {
+      const u = (st.t * 0.5 + i / 6) % 1;
+      oval(
+        c,
+        640 + Math.sin(u * 6 + i * 2) * (9 + u * 12),
+        404 - u * 74,
+        7 + u * 13,
+        6 + u * 10,
+        `rgba(255,255,255,${0.55 * (1 - u)})`,
+      );
     }
     for (const who of st.people.slice().sort((a, b) => a.y - b.y)) you(c, who, st);
     light(c, { ...st, view: [0, 0, W, H], t: st.t });
