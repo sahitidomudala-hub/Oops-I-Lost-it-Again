@@ -71,13 +71,30 @@
   const WORN = { specs: 'head', id: 'bag' };
   const worn = (spot) => spot === 'head' || spot === 'bag';
 
+  // The first call of the week is a trap: you say it while you are putting them down.
+  const FIRST_CALL = ['Do you have your keys, kanna?', 'In my hand!', ['What keys?', 'Unsubscribe']];
   const AMMA = [
-    ['Did you eat?', 'Yes, Amma', ['Who is this?', 'Wrong number']],
-    ['Did you drink water?', 'Two glasses', ['New phone', 'No comment']],
+    ['Did you eat, or did you eat biscuits?', 'I ate, Amma', ['Wrong number', 'Skip ad']],
+    ['Who is shouting? Is that the milk?', 'No, the neighbour', ['Yes, it says hi', 'Blue']],
     ['Why is your voice like that?', 'Just woke up', ['OTP is 4718', 'Unsubscribe']],
-    ['Is it raining there?', 'No, sunny', ['Blue', 'Tuesday']],
+    ['Sharma aunty’s son is never late.', 'Good for him', ['Adopt him', 'Who is this?']],
     ['Did you call your uncle?', 'Calling tonight', ['Which planet?', 'Skip ad']],
   ];
+
+  // What the camera saw, told the way a friend would. {it} is the lost thing.
+  const QUIPS = {
+    stove: 'You saved the milk. Nobody saved the {it}.',
+    sofa: 'You told Amma everything was under control.',
+    fridge: 'You won the fight with the door. The {it} stayed for the curd.',
+    plant: 'The tulsi got water. The tulsi also got your {it}.',
+    iron: 'The iron is switched off. So were you.',
+    pooja: 'You lit the diya and left an offering: your {it}.',
+    washroom: 'The tap stopped running. So did your brain.',
+    table: 'You typed four numbers. That was your whole brain for the day.',
+    head: 'Then you went looking for them. With them on.',
+    bag: 'Then you carried it all over the flat, looking for it.',
+    first: 'You said “in my hand!” That is the exact second you let go.',
+  };
 
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -102,7 +119,9 @@
   // Three mornings, one story: get home to Amma for Sankranti. After that, ordinary work days.
   const STORY = [
     {
-      items: ['keys', 'wallet', 'buds'],
+      items: ['keys', 'wallet'],
+      start: ['keys'],
+      chores: ['sofa', 'fridge'],
       key: 'wallet',
       goal: 'Buy the biscuits Amma asked for',
       why: 'You go home for Sankranti on Wednesday.',
@@ -154,14 +173,20 @@
   // Day settings. n starts at 1.
   function dayPlan(n, rand) {
     const items = (STORY[n - 1] || AFTER).items;
-    const gets = shuffle(items, rand).map((item) => ({ kind: 'get', item, spot: ITEMS[item].from }));
+    const start = (STORY[n - 1] || AFTER).start || [];
+    const gets = shuffle(
+      items.filter((it) => !start.includes(it)),
+      rand,
+    ).map((item) => ({ kind: 'get', item, spot: ITEMS[item].from }));
     // The thing today is all about comes first, so it is the first thing you lose.
     const key = (STORY[n - 1] || AFTER).key;
     gets.sort((a, b) => (b.item === key) - (a.item === key));
     // On Tuesday the ID card comes next, so there is time for it to end up in your own bag.
     if (n === 2) gets.sort((a, b) => (a.item === 'keys') - (b.item === 'keys'));
-    const chores = shuffle(Object.keys(CHORES), rand).map((spot) => ({ kind: 'chore', spot }));
-    const queue = [];
+    const line = (STORY[n - 1] || AFTER).chores || shuffle(Object.keys(CHORES), rand);
+    const chores = line.map((spot) => ({ kind: 'chore', spot }));
+    // What you start the day holding gets its interruption straight away.
+    const queue = start.map(() => chores.shift());
     // Pick up, get interrupted, repeat. Leftover chores pile up at the end.
     while (gets.length) {
       queue.push(gets.shift());
@@ -182,9 +207,10 @@
       name: DAYS[(n - 1) % 7],
       story: STORY[n - 1] || AFTER,
       items,
+      start,
       queue,
       moves,
-      rush: [44, 44, 54][n - 1] || 60,
+      rush: [40, 44, 54][n - 1] || 60,
       together: n >= 4 ? 3 : 2,
       ring: Math.max(12, 19 - n),
       // The first morning has no clock at all: learn how you lose things before you race.
@@ -236,7 +262,9 @@
   // Three stars a day: caught the cab, noticed at least half of your put-downs, looked in the wrong place once at most.
   function stars(day) {
     const all = chances(day);
-    return [day.caught, !all || day.noticed * 2 >= all, day.collected === day.total && day.wrong <= 1];
+    // nobody can catch themselves before Tuesday, when they learn to say it out loud
+    const learnt = !day.plan || day.plan.can.say;
+    return [day.caught, !all || !learnt || day.noticed * 2 >= all, day.collected === day.total && day.wrong <= 1];
   }
 
   // Times you could have caught yourself: every put-down, plus what you banked in the bowl.
@@ -268,7 +296,7 @@
           ? `${n === 2 ? 'Both' : `All ${n}`} things you put down vanished while something else was ringing.`
           : `${busy} of the ${things(n)} you put down vanished while something else was ringing.`;
     } else if (unseen) {
-      head = `You put down ${things(n)} and ${unseen === n ? 'said nothing about any of it' : `let ${unseen} slip by`}.`;
+      head = `You put down ${things(n)} and ${unseen === n ? 'noticed none of them' : `let ${unseen} slip by`}.`;
     } else {
       head = `You put down ${things(n)} and noticed every time.`;
     }
@@ -348,6 +376,8 @@
     WORN,
     worn,
     AMMA,
+    FIRST_CALL,
+    QUIPS,
     DAYS,
     LATE_PER_MISS,
     rng,

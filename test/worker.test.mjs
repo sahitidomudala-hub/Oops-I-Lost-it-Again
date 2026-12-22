@@ -130,3 +130,10 @@ test('Amma remembers the call so far, trimmed to the last few turns', async () =
   assert.doesNotMatch(seen, /question 5/);
   assert.ok(seen.length < 2000);
 });
+
+test('a right guess in everyday words is a right guess', () => {
+  const atStove = [{ item: 'wallet', spot: 'stove' }];
+  const no = { item: 'wallet', say: 'No, kanna. Look where you were busy.' };
+  for (const q of ['Is it next to the milk?', 'near the pan?', 'by the burner'])
+    assert.ok(checkAmma(no, atStove, q).problem);
+});

@@ -138,7 +138,17 @@
     mini = null;
     says = [];
     toast = null;
-    setMode('card');
+    // Monday has no card. It starts in the middle of the mess, with your keys safely in your hand.
+    if (n > 1) return setMode('card');
+    player = newPlayer(1690, 600);
+    for (const it of plan.start) {
+      player.carry.push(it);
+      day.hold[it] = T;
+    }
+    camTo(player, NEAR, true);
+    setMode('rush');
+    pop('Monday!', '#ffcf3d');
+    speak('Keys in hand. Today I lose nothing.', 2.6);
   }
 
   // ---------- camera ----------
@@ -383,6 +393,8 @@
     player.dir = 'up';
     path = [];
     goal = null;
+    says = [];
+    toast = null;
     const swap = (right, wrong) => {
       mini.options = Logic.shuffle([right, ...wrong], day.rand);
       mini.right = right;
@@ -394,7 +406,12 @@
     if (g.game === 'mash') mini.need = 4;
     if (g.game === 'amma') {
       const c = day.plan.idea && day.plan.idea.call,
-        q = c ? [c.question, c.right, c.wrong] : AMMA[Math.floor(day.rand() * AMMA.length)];
+        q =
+          day.plan.n === 1
+            ? Logic.FIRST_CALL
+            : c
+              ? [c.question, c.right, c.wrong]
+              : AMMA[Math.floor(day.rand() * AMMA.length)];
       mini.prompt = q[0];
       swap(q[1], q[2]);
     }
@@ -425,6 +442,7 @@
     }
     if (ok) {
       mini.done = 0.01;
+      if (mini.type === 'amma') speak(mini.right, 1.4);
       Sound.play('good');
     } else {
       mini.wait = 0.55;
@@ -493,8 +511,9 @@
       q.born = T;
       day.alerts.push(q);
       day.spawned++;
-      if (day.plan.n === 1 && day.spawned === 1) note('Click the yellow bubble to go and get it.', 4);
-      if (day.plan.n === 1 && day.spawned === 2) note('Now a chore. You need your hands for this one.', 4);
+      if (day.plan.n === 1 && day.spawned === 1) note('Amma is calling. Click the bubble to go and answer.', 5);
+      if (day.plan.n === 1 && day.spawned === 2)
+        note('Now grab your wallet for the biscuits. Follow the yellow arrow.', 5);
       day.gap = day.plan.n === 1 ? 1.5 : 1;
       Sound.play(q.spot === 'sofa' && q.kind === 'chore' ? 'amma' : 'alert');
     }
@@ -596,20 +615,20 @@
   // ---------- search ----------
   const EMPTY = {
     door: ['Just the door.'],
-    bowl: ['Empty. Judging me.', 'Still empty.'],
-    fridge: ['Curd. More curd.', 'One very old lemon.'],
-    stove: ['Milk skin. Ew.', 'Only chai.'],
-    washer: ['One sock. Whose?', 'Wet jeans.'],
-    desk: ['47 open tabs.', 'A pen with no ink.'],
-    pooja: ['Not here. Sorry, God.', 'Only incense.'],
-    wardrobe: ['The chair pile won.', 'Hangers. So many hangers.'],
-    plant: ['Mud.', 'A happy tulsi.'],
-    table: ["Yesterday's news.", 'Crumbs.'],
-    sofa: ['A biscuit from 2023.', '2 rupees!'],
-    iron: ['One warm shirt.', 'Wrinkles.'],
-    shelf: ['Books I will read one day.', 'Still not reading.'],
-    bed: ['Under the bed: dust.', 'So tempting.'],
-    washroom: ['Four empty shampoos.', 'My tired face.'],
+    bowl: ['Empty. Judging me.', 'Still empty. Still judging.'],
+    fridge: ['Curd. More curd. Ancestral curd.', 'A lemon older than my job.'],
+    stove: ['Just milk, acting innocent.', 'Chai. No answers. Only chai.'],
+    washer: ['One sock. The other one left me.', 'My white shirt. It is pink now.'],
+    desk: ['47 open tabs. Like my brain.', 'Nine pens. Zero ink.'],
+    pooja: ['God saw where I put it. God won’t say.', 'Only incense. And guilt.'],
+    wardrobe: ['The chair pile sends its regards.', 'Nothing to wear. Nothing to find.'],
+    plant: ['Mud. I am digging in mud.', 'The tulsi is doing better than me.'],
+    table: ['Yesterday’s news. Like me.', 'Crumbs. I had a snack?'],
+    sofa: ['A biscuit from 2023. Tempting.', 'Two rupees! I’m rich! And late!'],
+    iron: ['One warm shirt. One warm panic.', 'Only wrinkles. Same.'],
+    shelf: ['Books I bought to feel smart.', 'A bookmark on page 4.'],
+    bed: ['Under the bed: dust and regret.', 'Five minutes of sleep? No. NO.'],
+    washroom: ['Four empty shampoos. A museum.', 'My face. Not helpful.'],
   };
   const remaining = () => day.placed.filter((p) => !p.taken);
   function look(spot) {
@@ -1428,8 +1447,8 @@
         () => {
           Sound.start();
           Sound.play('click');
-          if (introDone) restart(true);
-          else setMode('intro');
+          introDone = true;
+          restart(true);
         },
         { size: 36 },
       );
@@ -1736,7 +1755,7 @@
     return { z, vx: Math.max(0, Math.min(HOME - vw, x - vw / 2)), vy: Math.max(0, Math.min(H - vh, y - vh / 2)) };
   }
   // The freeze frame: ring the thing in colour and say what happened. `u` is seconds since the freeze.
-  function drawCaught(cam, spot, kind, u, line, facts, good) {
+  function drawCaught(cam, spot, kind, u, line, facts, good, stat = '') {
     const px = (spot[0] - cam.vx) * cam.z,
       py = (spot[1] - cam.vy) * cam.z,
       k = Math.min(1, u * 6);
@@ -1762,8 +1781,9 @@
     ctx.fillRect(0, 556, W, 164);
     ctx.fillStyle = good ? '#5be08a' : C.pink;
     ctx.fillRect(0, 552, W, 6);
-    text(ctx, line, 640, 606, 48, good ? '#b9f5c6' : '#fff', { max: 1160 });
-    text(ctx, facts, 640, 660, 28, C.marigold, { w: 600, max: 1160 });
+    text(ctx, line, 640, 594, 46, good ? '#b9f5c6' : '#fff', { max: 1160 });
+    text(ctx, facts, 640, 641, 28, C.marigold, { w: 600, max: 1160 });
+    if (stat) text(ctx, stat, 640, 676, 20, '#cdbfe0', { w: 600, max: 1160 });
     if (u > 0.22) {
       const pop = 1 + Math.max(0, 0.42 - u) * 5;
       sign(good ? 'Caught!' : 'Oops!', px > 760 ? 250 : 1020, 190, 116 * pop, good ? '#5be08a' : '#ff6f9f', {
@@ -1846,15 +1866,12 @@
             ? `You moved your ${name}. Now ${many ? 'they’re' : 'it’s'} ${WHERE[d.spot]}.`
             : `You put your ${name} ${WHERE[d.spot]}.`,
         doing = `You were ${CHORES[d.chore].doing}.`,
+        first = day.plan.start.includes(d.item) && d.chore === 'sofa',
+        quip = Logic.QUIPS[first ? 'first' : d.spot].replace('{it}', name),
         times = d.passed === 1 ? 'once' : `${d.passed} times`,
         passed = d.passed && !head ? `, and you walked past ${many ? 'them' : 'it'} ${times}` : '',
-        sat =
-          d.spot === 'bag'
-            ? ' Then you carried it all over the flat.'
-            : secs >= 3
-              ? ` ${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${passed}.`
-              : '';
-      drawCaught(cam, sp, d.item, u, line, d.said ? doing : doing + sat, d.said);
+        sat = secs >= 3 && !head ? `${many ? 'They' : 'It'} sat in plain sight for ${secs} seconds${passed}.` : '';
+      drawCaught(cam, sp, d.item, u, line, d.said ? doing : quip, d.said, d.said ? '' : sat);
       if (d.focus && !d.said) {
         const [x, y] = place(d.focus);
         pointer(Math.max(50, Math.min(W - 220, x)), Math.max(110, Math.min(490, y)), true);
@@ -1894,10 +1911,9 @@
     return { ...p, placed, alerts: t > 0.6 && t < 2.5 ? [{ spot: 'fridge' }] : [], clock: 484 + t * 0.2 };
   }
   function endIntro() {
-    introDone = true;
     says = [];
     Sound.music(false);
-    restart(true);
+    setMode('title');
   }
   function updateIntro(dt) {
     const crossed = (t) => modeT >= t && modeT - dt < t;
@@ -2319,13 +2335,17 @@
     says = says.filter((s) => s.left > 0);
     if (toast && (toast.left -= dt) <= 0) toast = null;
     if (mode === 'rush') updateRush(dt);
+    else if (mode === 'title' && modeT > 14)
+      setMode('intro'); // left alone, the title plays its trailer
     else if (mode === 'intro') updateIntro(dt);
     else if (mode === 'search') updateSearch(dt);
     else if (mode === 'cab' && modeT > 2.6 + day.total * 0.3) {
       setMode('search');
       player.mood = 'calm';
       if (!remaining().length) speak('Everything on me. Go go go!');
-      else if (day.plan.n === 1 && Amma.online) note('Can’t remember? Call Amma. She knows what you were doing.', 6);
+      else if (day.plan.n === 1) speak('They were in my HAND.', 3);
+      if (day.plan.n === 1 && Amma.online && remaining().length)
+        note('Can’t remember? Call Amma. She knows what you were doing.', 6);
     } else if (mode === 'cab') {
       day.plan.items.forEach((k, i) => {
         const t = 1.2 + i * 0.3;

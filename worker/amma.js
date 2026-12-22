@@ -30,6 +30,27 @@ const has = (text, word) => new RegExp(`\\b${word}s?\\b`, 'i').test(text);
 
 export const placesIn = (text) => Object.keys(PLACES).filter((spot) => PLACES[spot].some((word) => has(text, word)));
 
+// People guess in everyday words. These count as a guess, but Amma may still say them in a hint.
+const GUESSES = {
+  fridge: ['cold'],
+  stove: ['milk', 'pan', 'flame', 'burner', 'cooking'],
+  sofa: ['pillow', 'phone'],
+  plant: ['mud', 'soil', 'flower', 'terrace'],
+  iron: ['iron', 'shirt', 'plug'],
+  pooja: ['god', 'match', 'matches', 'lamp', 'prayer'],
+  washroom: ['toilet', 'shower', 'water tap'],
+  table: ['otp', 'paper', 'computer', 'dining'],
+  head: ['on me', 'on my own'],
+  bag: ['purse', 'pocket', 'pouch'],
+  bed: ['sheet', 'mattress'],
+  desk: ['work table'],
+  shelf: ['shelves'],
+  wardrobe: ['almirah', 'jeans', 'clothes'],
+  washer: ['washer', 'laundry'],
+};
+const guessesIn = (text) =>
+  Object.keys(PLACES).filter((spot) => [...PLACES[spot], ...(GUESSES[spot] || [])].some((word) => has(text, word)));
+
 export function clean(text, max = LINES) {
   return String(text == null ? '' : text)
     .replace(/[\u0000-\u001f<>*_`#]/g, ' ')
@@ -75,7 +96,7 @@ export function readTalk(list) {
 }
 
 export function ammaPrompt(question, missing, habits, talk = []) {
-  const guess = placesIn(question);
+  const guess = guessesIn(question);
   const facts = missing.map((m) => {
     const said = guess.length
       ? guess.includes(m.spot)
@@ -112,7 +133,7 @@ export function checkAmma(raw, missing, question) {
   if (!out || !out.say) return { problem: 'Reply with the JSON object only.' };
   const say = clean(out.say);
   if (say.length < 4) return { problem: 'Say something.' };
-  const right = placesIn(question).filter((p) => missing.some((m) => m.spot === p));
+  const right = guessesIn(question).filter((p) => missing.some((m) => m.spot === p));
   const leaked = placesIn(say).filter((p) => !right.includes(p));
   if (leaked.length)
     return { problem: `You named a place (${leaked.join(', ')}). Hint at what they were doing, with no places.` };

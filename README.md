@@ -70,7 +70,7 @@ There is no hand-made puzzle file. Each day is generated from a seed, and pressi
 
 ## Tech
 
-Plain JavaScript, one canvas and one small Cloudflare Worker, with no libraries and no build step. All art is drawn in code and all sound is synthesised in the browser. It was built with help from Claude.
+A game engine, a seeded day generator, an event log, a CCTV recorder and replay, and a synth for all the sound, in plain JavaScript, plus a Cloudflare Worker that runs Amma. All art is drawn in code. It was built with help from Claude.
 
 ```
 js/logic.js      rules, day generator, scoring, reports (tested)

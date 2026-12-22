@@ -10,7 +10,8 @@ test('every day hands you each item once, and always interrupts you after it', (
         .filter((q) => q.kind === 'get')
         .map((q) => q.item)
         .sort();
-      assert.deepEqual(gets, plan.items.slice().sort());
+      assert.deepEqual(gets.concat(plan.start).sort(), plan.items.slice().sort());
+      if (plan.start.length) assert.equal(plan.queue[0].kind, 'chore', 'what you start with is interrupted first');
       const chores = plan.queue.filter((q) => q.kind === 'chore' && !q.again).map((q) => q.spot);
       assert.equal(new Set(chores).size, chores.length, 'no chore repeats');
       const again = plan.queue.filter((q) => q.again);
